@@ -1,24 +1,78 @@
-name: Import verified source tree
+name: Publish PhD Radar
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      scan:
+        description: Refresh university announcements first
+        type: boolean
+        default: true
+  schedule:
+    - cron: '17 2,14 * * *'
+
+concurrency:
+  group: phd-radar-pages
+  cancel-in-progress: false
 permissions: {}
 jobs:
-  unpack:
-    if: github.repository == 'liuaiai1327-dot/PhD-Radar' && github.event.before == '5712fb420e92e742137106fedc86b615863d7f78'
+  build:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 45
     permissions:
-      contents: write
+      contents: read
+    env:
+      REFRESH: ${{ github.event_name == 'schedule' || inputs.scan == true }}
     steps:
       - uses: actions/checkout@v4
-      - name: Verify original archive and publish its tracked files
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest -q
+      - name: Restore previously verified listings and university directory
+        if: env.REFRESH == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            data/discovered.json
+            data/verified.json
+          key: verified-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            verified-v1-
+      - name: Build from checked-in public records
+        if: env.REFRESH != 'true'
+        run: python build_site.py
+      - name: Scan, check and export
+        if: env.REFRESH == 'true'
         run: |
-          echo 'd6d40d43597d2c29d0c39e3ab481afffc9154fd4c953a8d32eaa0c8a3b29f227  PhD-Radar-source.zip' | sha256sum --check -
-          unzip -n PhD-Radar-source.zip
-          git rm PhD-Radar-source.zip
-          git add .gitignore .nojekyll README.md *.py requirements.txt index.html public.json tests data static
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m 'Expand verified PhD Radar source, tests, and public snapshot'
-          git push origin HEAD:main
+          python -m playwright install chromium
+          python build_site.py --scan
+      - name: Save verified records for the next scheduled scan
+        if: env.REFRESH == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            data/discovered.json
+            data/verified.json
+          key: verified-v1-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site/
+          retention-days: 1
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
