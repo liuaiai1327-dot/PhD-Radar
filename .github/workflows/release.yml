@@ -64,6 +64,7 @@ jobs:
           name: portable
           path: |
             PhD-Radar.zip
+            PhD-Radar.html
             public.json
           retention-days: 1
           if-no-files-found: error
@@ -90,9 +91,9 @@ jobs:
             git push origin HEAD:main
           fi
           title='PhD Radar · 免安装下载版'
-          notes='下载 PhD-Radar.zip，解压后双击 PhD-Radar.html。无需安装软件，可离线筛选和收藏。点击刷新清单可联网更新数据。请使用同一浏览器和文件路径。'
+          notes='直接下载 PhD-Radar.html，或下载 PhD-Radar.zip 并解压。双击 HTML 文件即可使用。无需安装软件，可离线筛选和收藏。点击刷新清单可联网更新数据。请使用同一浏览器和文件路径。'
           if gh release view portable >/dev/null 2>&1; then
-            gh release upload portable PhD-Radar.zip --clobber
+            gh release upload portable PhD-Radar.zip PhD-Radar.html --clobber
           else
-            gh release create portable PhD-Radar.zip --target main --title "$title" --notes "$notes" --latest
+            gh release create portable PhD-Radar.zip PhD-Radar.html --target main --title "$title" --notes "$notes" --latest
           fi
