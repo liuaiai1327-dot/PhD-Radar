@@ -1,33 +1,36 @@
-# PhD Radar 全球博士机会雷达
+# PhD Radar · 全球博士机会雷达
+
+**[下载免安装版 PhD-Radar.zip](https://github.com/liuaiai1327-dot/PhD-Radar/releases/latest/download/PhD-Radar.zip)**　·　[查看发布记录](https://github.com/liuaiai1327-dot/PhD-Radar/releases)　·　[查看自动核查状态](https://github.com/liuaiai1327-dot/PhD-Radar/actions)
+
+## 下载后使用
+
+1. 下载上方的 **PhD-Radar.zip**，将它完整解压到电脑上的固定文件夹。
+2. 双击 **PhD-Radar.html**，用 Chrome、Edge 或 Firefox 打开。无需注册、安装 Python 或使用 ChatGPT。程序运行在你的电脑上，地址栏只显示本地路径。
+3. 搜索方向、筛选大学科、查看项目和核查证据、标记收藏、记录申请进度、导出 CSV，均可离线使用。点击 **刷新清单** 可联网读取最新官方核查结果。若刷新失败，请下载最新压缩包并在原目录替换同名 HTML 文件。
+
+建议固定浏览器和文件路径。浏览器可能限制本地文件保存记录，隐私模式、移动文件或清理浏览器数据也可能导致收藏不可见。请定期导出 CSV。旧网页版中的收藏不会自动转移。
+
+支持电脑桌面浏览器。如设备管理策略禁止打开本地 HTML 文件，可在已安装 Python 的个人电脑上进入解压后的目录，运行 `python -m http.server 8765 --bind 127.0.0.1` 后访问 `http://127.0.0.1:8765/PhD-Radar.html`。
+
+## 数据、更新与隐私
 
 工作台接入国际招聘平台、大学招聘系统、研究机构及官方奖学金网站。来源包含 Academic Positions、FindAPhD、AcademicTransfer、EURAXESS、Nature Careers、PhDportal、FAPESP 以及分布在各大洲的院校与政府项目。平台提供候选线索，正式清单只显示能从官方页面核对项目、申请时间安排、资助或聘用条款以及申请渠道的记录。无法确认的项目仅计入数据源页的核查报告。检索覆盖受公开索引、分页、访问限制及页面格式影响。
 
-## 在线使用
+本地打开时读取随包附带或之前刷新保存的清单。点击刷新后仅请求 GitHub 公开数据，不上传收藏、备注或搜索记录。手动网页检索会将所填关键词发送至 Google。访问官方公告、提交申请需要联网，请在申请前再次确认最新截止时间和资助资格。
 
-[打开 PhD Radar](https://liuaiai1327-dot.github.io/PhD-Radar/) · [查看自动更新记录](https://github.com/liuaiai1327-dot/PhD-Radar/actions/workflows/pages.yml)
+未按时复核的开放项目会暂停展示。超过 24 小时后请联网刷新或下载新版。已过期项目仍可作为历史记录查阅。
 
-访客可直接使用浏览器筛选项目、查看官网证据、标记感兴趣的项目、跟踪申请并导出 CSV，无须注册。收藏、阶段和备注只保存在当前浏览器的本地存储中。清理浏览器数据会删除这些记录，请定期导出备份。公用电脑上请勿填写敏感信息。
+## 自动发布与开发
 
-公开版的“刷新清单”只读取最近发布的核查结果。手动 Google 检索会把选定关键词和所填方向发送给 Google。项目详情中的链接指向外部官方网站，提交前请再次确认截止时间、学费及资助限制。本站与各学校没有隶属关系。
+GitHub Actions 每天计划在北京时间 10:17、22:17 扫描并更新免安装包，实际时间可能因平台排队延迟。每次成功后更新仓库中的 public.json 和 Releases 下的 PhD-Radar.zip。使用公开仓库和 GitHub 标准 Ubuntu 运行器，无需自有服务器、域名或额外 API 密钥。长时间没有活动时定时任务可能被 GitHub 暂停。
 
-## 免费部署
-
-1. 在 GitHub 创建公开仓库，默认分支使用 `main`。上传项目文件，包括 `.github/workflows/pages.yml`。
-2. 在仓库 Settings → Pages → Build and deployment 中选择 GitHub Actions。首次发布可从 Actions → Publish PhD Radar → Run workflow 启动。取消勾选扫描可立即使用附带的公开清单。
-3. 工作流使用标准 Ubuntu 运行器和默认的 GitHub Pages 域名。每天 UTC 02:17、14:17 计划扫描两次，也可由维护者手动触发。公开仓库才会执行。工作流不需要额外 API 密钥。GitHub 可能延迟定时任务，公开仓库连续 60 天没有活动时定时工作流可能被停用，请留意 Actions 状态。
-4. 仅上传 `_site` 中的静态文件和可公开核查结果。自动更新不会向源码分支写入数据。扫描未获得开放项目、结果低于 25 条或任务失败时保留上次部署。网页按浏览器时间重算到期状态，并暂停展示超过 24 小时未核实的开放项目。仍可保留截止日期明确的历史记录。
-
-如只需要静态快照，可直接从 `main` 的根目录发布 Pages，手动替换 `public.json`。此模式不自动更新，请停用自动发布工作流。定期核查需要运行下方本地命令或采用上面的 Actions 方案。
+请使用 Releases 的免安装包。Code 菜单里的 Download ZIP 是供开发者使用的源码。自行打包可运行以下命令。
 
 ```sh
-python -m pip install -r requirements.txt
-python build_site.py                 # 使用随仓库提供的公开快照
-python -m http.server 8080 --directory _site
-# 联网重新扫描并生成公开版
-python build_site.py --scan
+python build_portable.py
 ```
 
-使用条件见 [GitHub Pages 限制](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) 和 [GitHub Actions 费用](https://docs.github.com/en/billing/concepts/product-billing/github-actions)。本项目使用免费标准运行器，无需付费域名。请保持公开、非商业用途，遵守来源网站的访问限制。平台及学校可能限制来自云服务器的访问。
+如需自行核查官网，请先按文末说明安装依赖，运行 `python build_site.py --scan` 后再打包。维护者可设置环境变量 PUBLIC_REPOSITORY_ID 以指定提供公开数据的 GitHub 仓库编号。
 
 ## 多语言搜索与自动补源
 
@@ -84,9 +87,9 @@ python -m playwright install chromium  # 已安装系统 Chromium 时可跳过
 python app.py
 ```
 
-默认使用 3000 端口，绑定全部网络接口。用于个人工作台，请在可信环境或带身份验证的代理后运行。服务运行期间约每 12 小时刷新一次，手动扫描至少间隔 60 秒。详情页缓存 12 小时，官方证据页缓存 12 小时，开放项目与未定期的年度安排在核查超过 24 小时后暂缓展示。休眠期间不执行任务。首次没有缓存时核查数百个公告可能需要数分钟。新一轮完成后整体替换核查结果。官网无法核实的线索不进入正式清单。运行 `python -m unittest -v` 检查日期和资助识别规则。
+默认使用 3000 端口，仅在本机监听。通过 `http://127.0.0.1:3000/` 打开。服务运行期间约每 12 小时刷新一次，手动扫描至少间隔 60 秒。详情页缓存 12 小时，官方证据页缓存 12 小时，开放项目与未定期的年度安排在核查超过 24 小时后暂缓展示。休眠期间不执行任务。首次没有缓存时核查数百个公告可能需要数分钟。新一轮完成后整体替换核查结果。官网无法核实的线索不进入正式清单。运行 `python -m unittest -v` 检查日期和资助识别规则。
 
 - sources.py 管理固定源、分页及去重。fetchdetails.py 控制公开详情下载频率与缓存。
 - audit.py 提取平台线索。campus.py 读取大学与平台的公开网页。schedules.py 保存官方年度安排和按简章逐项核对的固定批次规则，简章变化后若不匹配则暂缓展示并需更新规则。publish.py 比对官方证据、去重并生成 verified.json，未通过的项目编号与原因写入 queue.json。
 - records.py 整合时间与入口。data 下的 JSON 为结果、核查记录、机构目录和人工补充的项目说明。扩充项目说明时需绑定原公告 URL。
-- static/topics.js 维护中英文专业词典。图标使用 Lucide，旗帜来自 flag-icons，许可见 static 目录。世界地图依据 Natural Earth 的 world-atlas 数据绘制。公开版使用通用院校图标。
+- static/topics.js 维护中英文专业词典。图标使用 Lucide，旗帜来自 flag-icons，许可见 static 目录。世界地图依据 Natural Earth 的 world-atlas 数据绘制。免安装版使用通用院校图标。

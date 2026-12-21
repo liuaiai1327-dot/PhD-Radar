@@ -69,4 +69,4 @@ def refresh(request:Request):
     if request.headers.get('x-radar')!='scan':raise HTTPException(403)
     start()
     return status()
-if __name__=='__main__':uvicorn.run(app,host='0.0.0.0',port=3000)
+if __name__=='__main__':uvicorn.run(app,host='127.0.0.1',port=3000)
