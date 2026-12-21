@@ -1,0 +1,5 @@
+#update-note{position:relative;margin:14px 0;padding:12px 60px 12px 16px;border-radius:12px;color:#20457f;background:#e9f1ff;font-size:14px;line-height:1.75;overflow-wrap:anywhere}
+#update-note.problem{color:#804209;background:#fff5df}
+#update-note a,#update-note button{color:#1649bb;font-size:inherit;font-weight:600;text-decoration:underline}
+#update-note button{background:transparent;padding:0 4px}
+#update-note .dismiss{position:absolute;right:12px;top:12px;color:inherit;font-weight:400;text-decoration:none}
