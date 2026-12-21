@@ -1,12 +1,22 @@
 # PhD Radar · 全球博士机会雷达
 
-**[下载免安装版 PhD-Radar.zip](https://github.com/liuaiai1327-dot/PhD-Radar/releases/latest/download/PhD-Radar.zip)**　·　[查看发布记录](https://github.com/liuaiai1327-dot/PhD-Radar/releases)　·　[查看自动核查状态](https://github.com/liuaiai1327-dot/PhD-Radar/actions)
+**[直接下载 PhD-Radar.html](https://github.com/liuaiai1327-dot/PhD-Radar/releases/latest/download/PhD-Radar.html)**　·　**[下载压缩包 PhD-Radar.zip](https://github.com/liuaiai1327-dot/PhD-Radar/releases/latest/download/PhD-Radar.zip)**　·　[查看发布记录](https://github.com/liuaiai1327-dot/PhD-Radar/releases)　·　[查看自动核查状态](https://github.com/liuaiai1327-dot/PhD-Radar/actions)
+
+## 已下载过旧版？
+
+**请先下载一次新版 HTML。** “刷新清单”只更新数据，已下载到电脑的程序不会自动升级。若你已使用带备用地址和“导入清单”的修复版，可以继续使用现有文件。
+
+1. 在原浏览器打开旧版，先导出收藏和申请记录的 CSV 作为备份，再关闭旧页面。
+2. 把新文件放回原文件夹并保持原文件名。例如原文件叫 PhD-Radar.html，请避免保存成 PhD-Radar (1).html。用同一个浏览器和用户配置打开，核对收藏后再清理旧文件。
+3. 点击 **刷新清单**。显示“与当前清单相同”表示已成功读取发布数据。若主地址不可用，程序会自动尝试备用地址。二者都依赖 GitHub，断网、访问受限、超时或文件校验未通过时，程序会保留本地清单并提示原因。
+4. 若两个地址均失败，可在能访问 GitHub 的设备上下载最新 HTML，传回原电脑。在原工作台提示区点击 **导入清单**，选择下载的 HTML 文件。导入仅更新清单，不导入个人数据。
 
 ## 下载后使用
 
-1. 下载上方的 **PhD-Radar.zip**，将它完整解压到电脑上的固定文件夹。
+1. 直接下载 **PhD-Radar.html**，保存到电脑上的固定文件夹。也可以下载 **PhD-Radar.zip** 并解压。
 2. 双击 **PhD-Radar.html**，用 Chrome、Edge 或 Firefox 打开。无需注册、安装 Python 或使用 ChatGPT。程序运行在你的电脑上，地址栏只显示本地路径。
-3. 搜索方向、筛选大学科、查看项目和核查证据、标记收藏、记录申请进度、导出 CSV，均可离线使用。点击 **刷新清单** 可联网读取最新官方核查结果。若刷新失败，请下载最新压缩包并在原目录替换同名 HTML 文件。
+3. 搜索方向、筛选大学科、查看项目和核查证据、标记收藏、记录申请进度、导出 CSV，均可离线使用。点击 **刷新清单** 可联网读取最新已发布的核查结果，不会触发新扫描。GitHub API 无法读取时会自动尝试 GitHub 原始文件。页面上的“扫描受限”指上次扫描时部分来源未能完整访问。
+4. 两个地址都无法访问时，在提示区点击 **下载最新压缩包**，解压到另一个文件夹。回到原来的工作台点击 **导入清单**，选择新解压的 **PhD-Radar.html**。只选用本项目正式发布的文件，程序仅读取其中的清单。较旧或校验失败的清单不会覆盖当前数据。
 
 建议固定浏览器和文件路径。浏览器可能限制本地文件保存记录，隐私模式、移动文件或清理浏览器数据也可能导致收藏不可见。请定期导出 CSV。旧网页版中的收藏不会自动转移。
 
@@ -22,7 +32,7 @@
 
 ## 自动发布与开发
 
-GitHub Actions 每天计划在北京时间 10:17、22:17 扫描并更新免安装包，实际时间可能因平台排队延迟。每次成功后更新仓库中的 public.json 和 Releases 下的 PhD-Radar.zip。使用公开仓库和 GitHub 标准 Ubuntu 运行器，无需自有服务器、域名或额外 API 密钥。长时间没有活动时定时任务可能被 GitHub 暂停。
+GitHub Actions 每天计划在北京时间 10:17、22:17 扫描并更新免安装包，实际时间可能因平台排队延迟。每次成功后更新仓库中的 public.json 和 Releases 下的 PhD-Radar.html 和 PhD-Radar.zip。使用公开仓库和 GitHub 标准 Ubuntu 运行器，无需自有服务器、域名或额外 API 密钥。长时间没有活动时定时任务可能被 GitHub 暂停。
 
 请使用 Releases 的免安装包。Code 菜单里的 Download ZIP 是供开发者使用的源码。自行打包可运行以下命令。
 
