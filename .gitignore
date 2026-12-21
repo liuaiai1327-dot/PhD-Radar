@@ -1,0 +1,17 @@
+cache/
+__pycache__/
+*.pyc
+*.part
+*.tmp
+*.csv
+*.zip
+*.log
+.env*
+.venv/
+node_modules/
+.DS_Store
+_site/
+data/*.json
+!data/institutions.json
+!data/guides.json
+!data/discovered.json
