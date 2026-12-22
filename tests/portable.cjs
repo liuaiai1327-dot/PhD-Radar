@@ -1,9 +1,8 @@
 // Run after python build_portable.py with node tests/portable.cjs.
 const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
-const {execFileSync}=require('node:child_process')
 const fs=require('node:fs')
-const html=execFileSync('unzip',['-p','PhD-Radar.zip','PhD-Radar.html'],{encoding:'utf8',maxBuffer:40*1024*1024})
+const html=fs.readFileSync(process.env.RADAR_READER||'PhD-Radar.html','utf8')
 const current=JSON.parse(fs.readFileSync('public.json','utf8'))
 const newer={...current,time:new Date(Date.parse(current.time)+1000).toISOString()}
 const later={...current,time:new Date(Date.parse(current.time)+2000).toISOString()}
