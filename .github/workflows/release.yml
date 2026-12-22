@@ -58,18 +58,54 @@ jobs:
       - name: Build offline reader and verify archive
         run: |
           python build_portable.py
+          python build_scanner.py
+          unzip -tq PhD-Radar-Scanner.zip
           unzip -t PhD-Radar.zip
       - uses: actions/upload-artifact@v4
         with:
           name: portable
           path: |
+            PhD-Radar-Scanner.zip
             PhD-Radar.zip
             PhD-Radar.html
             public.json
           retention-days: 1
           if-no-files-found: error
-  publish:
+  windows-check:
     needs: build
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: portable
+      - name: Verify extracted Windows runtime, offline data and local scan API
+        shell: pwsh
+        run: |
+          Expand-Archive PhD-Radar-Scanner.zip -DestinationPath scanner
+          Set-Location scanner
+          .\runtime\python.exe -X utf8 start_scanner.py --self-test
+          if ($LASTEXITCODE) { throw 'Runtime test failed' }
+          $process = Start-Process -FilePath '.\runtime\python.exe' -ArgumentList '-X utf8 start_scanner.py --no-browser' -PassThru
+          try {
+            $ok = $false
+            for ($i=0; $i -lt 30; $i++) {
+              if ($process.HasExited) { throw 'Local server exited' }
+              try {
+                $status = Invoke-RestMethod 'http://127.0.0.1:8765/api/status'
+                if ($status.app -eq 'PhD-Radar-Local') { $ok = $true; break }
+              } catch { Start-Sleep -Seconds 1 }
+            }
+            if (-not $ok) { throw 'Local API did not start' }
+            $snapshot = Invoke-RestMethod 'http://127.0.0.1:8765/api/data'
+            if (-not ($snapshot.results.Count + $snapshot.pending.Count)) { throw 'Empty reader' }
+          } finally {
+            if (-not $process.HasExited) { Stop-Process -Id $process.Id }
+          }
+  publish:
+    needs: [build, windows-check]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -90,10 +126,10 @@ jobs:
             git commit -m 'Refresh verified PhD opportunities'
             git push origin HEAD:main
           fi
-          title='PhD Radar · 免安装下载版'
-          notes='直接下载 PhD-Radar.html，或下载 PhD-Radar.zip 并解压。双击 HTML 文件即可使用。无需安装软件，可离线筛选和收藏。点击刷新清单可联网更新数据。请使用同一浏览器和文件路径。'
+          title='PhD Radar · 本机扫描版与清单版'
+          notes='下载 PhD-Radar-Scanner.zip 并完整解压，在 Windows x64 上运行 Start-Windows.cmd。macOS / Linux 请参阅使用说明。只需查看已发布数据可下载 PhD-Radar.html。'
           if gh release view portable >/dev/null 2>&1; then
-            gh release upload portable PhD-Radar.zip PhD-Radar.html --clobber
+            gh release upload portable PhD-Radar-Scanner.zip PhD-Radar.zip PhD-Radar.html --clobber
           else
-            gh release create portable PhD-Radar.zip PhD-Radar.html --target main --title "$title" --notes "$notes" --latest
+            gh release create portable PhD-Radar-Scanner.zip PhD-Radar.zip PhD-Radar.html --target main --title "$title" --notes "$notes" --latest
           fi
