@@ -8,8 +8,15 @@ function putLocal(key,val){
  try{localStorage.setItem('radar-'+key,JSON.stringify(val));return true}
  catch{storageOK=false;return false}
 }
+function validLead(r){
+ return r&&/^[0-9a-f]{16}$/.test(r.id)&&typeof r.title==='string'&&typeof r.school==='string'&&
+  ['matched','blocked','conflict','pending'].includes(r.level)&&r.kind==='check'&&r.check?.confirmed===false&&
+  typeof r.url==='string'&&r.url.startsWith('https://')&&!r.logo&&
+  [r.check.project,r.check.dept,r.check.board,r.check.institution?.url].every(u=>!u||typeof u==='string'&&u.startsWith('https://'))&&
+  (!r.aliases||Array.isArray(r.aliases)&&r.aliases.every(id=>/^[0-9a-f]{16}$/.test(id)))
+}
 function goodData(v){
- return v&&Number.isFinite(Date.parse(v.time))&&v.sources&&Object.values(v.sources).every(m=>m&&typeof m.url==='string')&&Array.isArray(v.results)&&v.results.length>0&&
+ return v&&(!v.pending||Array.isArray(v.pending)&&v.pending.every(validLead))&&Number.isFinite(Date.parse(v.time))&&v.sources&&Object.values(v.sources).every(m=>m&&typeof m.url==='string')&&Array.isArray(v.results)&&v.results.length>0&&
  v.results.every(r=>r&&['job','full'].includes(r.kind)&&['open','cycle','expired'].includes(r.window)&&
  [r.title,r.school,r.city,r.source,r.country,r.desc].every(x=>typeof x==='string')&&
  (!r.aliases||Array.isArray(r.aliases)&&r.aliases.every(id=>/^[0-9a-f]{16}$/.test(id)))&&
@@ -114,7 +121,7 @@ async function downloadData(file){
     if(delta>0){
      // Validate time zones and the reader's required fields before replacing the cache.
      visibleSnapshot(fresh)
-     for(const r of fresh.results)prepare({...r,check:{...r.check}})
+     for(const r of [...fresh.results,...(fresh.pending||[])])prepare({...r,check:{...r.check}})
      putLocal('verified-list',fresh)
     }
     const result=delta>0?'已更新清单':'与当前清单相同'

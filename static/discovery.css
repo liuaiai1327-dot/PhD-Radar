@@ -164,3 +164,22 @@
  .sources section>div{min-width:0;overflow-wrap:anywhere}
 }
 #freshness:not(:empty){margin-block:14px;padding:12px 18px;font-size:14px;line-height:1.7;color:#884500;background:#fff6de;border-radius:10px}
+.dual{background:white;border:1px solid var(--line);box-shadow:var(--shadow);border-radius:14px;padding:3px 10px}
+.dual .periods{grid-template-columns:repeat(7,minmax(0,1fr));box-shadow:none;border:none;padding:7px 0;border-radius:0;gap:4px}
+.dual .periods button{line-height:36px;gap:5px;font-size:13px;white-space:nowrap}
+.dual .checks{border-top:1px solid #e6ebf3}
+.dual .checks button{font-size:12.5px}
+.dual [data-section=verified]{--accent:#007860;--bg-chip:#e4f7f0}
+.dual [data-section=unverified],.dual [data-section=pending],.dual [data-section=review]{--accent:#946108;--bg-chip:#fff4da}
+.dual [data-section=blocked],.dual [data-section=conflict]{--accent:#ab401c;--bg-chip:#fff0e8}
+.lead-note{padding:10px 12px;background:#fff7e6;border-left:3px solid #dc941b;border-radius:6px;color:#865206;font-size:13px;line-height:1.65;margin:0 0 14px;overflow-wrap:anywhere}
+.lead-note a{display:inline-flex;font-weight:550;color:#214ca3;margin:4px 12px 0 0;font-size:12px}
+.rows .opportunity .lead-note{grid-column:2;grid-row:4}
+.report details .audit-list{display:grid;gap:4px;align-items:stretch}
+.audit-list button{padding:8px 10px;justify-content:space-between;gap:10px;text-align:left;border-radius:6px;color:#435673;line-height:1.5;font-size:13px}
+.audit-list button:hover{background:#eff4ff;color:#2056de}
+.audit-list b{color:#2056de;white-space:nowrap}
+.auto-check{display:flex;align-items:center;gap:8px;margin:15px 0;font-size:14px;color:#1743a3}
+.auto-check input{width:16px;height:16px;accent-color:#2459ef}
+@media(max-width:1000px){.dual .periods{grid-template-columns:repeat(4,minmax(0,1fr))}.dual .periods button{font-size:12px}}
+@media(max-width:700px){.dual .periods{display:flex;overflow:auto;scrollbar-width:thin}.dual .periods button{padding:0 9px;flex:none}.stats{display:grid;grid-template-columns:repeat(3,1fr);row-gap:16px}.stats>div{padding:0 8px;margin:0;border:0}.rows .opportunity .lead-note{grid-column:1/-1;grid-row:auto}.status{flex-wrap:wrap}.period-note span{min-width:0}.period-note a{flex-shrink:0}}

@@ -29,7 +29,7 @@ const priority='e14bc 30686 bf3f6 7cbb4 0eeee 3ba61 50379 77242 31005 8e84d 7d45
 const schools={'Lund University':'隆德大学','Uppsala University':'乌普萨拉大学','Umeå University':'于默奥大学','Mid Sweden University':'瑞典中部大学','University of Gävle':'耶夫勒大学','ETH Zürich':'苏黎世联邦理工学院','University of Twente':'特温特大学','KTH Royal Institute of Technology':'瑞典皇家理工学院','Max Planck Institute for Plant Breeding Research':'马克斯·普朗克植物育种研究所','HEC Paris':'巴黎高等商学院','NHH Norwegian School of Economics':'挪威经济学院','KU Leuven':'鲁汶大学（KU Leuven）','Université Grenoble Alpes':'格勒诺布尔阿尔卑斯大学','Bocconi University':'博科尼大学','University of Antwerp':'安特卫普大学','Chalmers University of Technology':'查尔姆斯理工大学','Leiden University':'莱顿大学','University of Luxembourg':'卢森堡大学','Eindhoven University of Technology':'埃因霍温理工大学','Karolinska Institutet':'卡罗琳斯卡医学院','University College London':'伦敦大学学院','Ghent University':'根特大学','Nanyang Technological University':'南洋理工大学','King Abdullah University of Science and Technology (KAUST)':'阿卜杜拉国王科技大学','University of Basel':'巴塞尔大学','Australian National University':'澳大利亚国立大学','Hong Kong Baptist University':'香港浸会大学','Peking University':'北京大学','Tampere University':'坦佩雷大学','Radboud University':'拉德堡大学','Institute of Science and Technology Austria (ISTA)':'奥地利科学技术研究院','Erasmus University Rotterdam (EUR)':'鹿特丹伊拉斯姆斯大学'}
 const cities={Lund:'隆德',Uppsala:'乌普萨拉','Umeå':'于默奥','Gävle':'耶夫勒',Zurich:'苏黎世','Zürich':'苏黎世',Enschede:'恩斯赫德',Stockholm:'斯德哥尔摩',Cologne:'科隆',Versailles:'凡尔赛',Bergen:'卑尔根',Leuven:'鲁汶',Grenoble:'格勒诺布尔',Milan:'米兰',Antwerp:'安特卫普',Gothenburg:'哥德堡',Leiden:'莱顿',Rotterdam:'鹿特丹',Berlin:'柏林',Singapore:'新加坡',Munich:'慕尼黑',Eindhoven:'埃因霍温',Amsterdam:'阿姆斯特丹',Vancouver:'温哥华',Melbourne:'墨尔本',Princeton:'普林斯顿',Luxembourg:'卢森堡',Lyon:'里昂',Ghent:'根特',Tampere:'坦佩雷',Basel:'巴塞尔'}
 const drawer=$('#drawer')
-let data,all=[],filtered=[],page='home',n=1,mode=read('view','grid'),saved=read('saved',{}),track=read('track',{}),filters={},sort='综合排序',countries,scanning=false,pollTimer,toastTimer
+let automatic=false, data,all=[],filtered=[],page='home',n=1,mode=read('view','grid'),saved=read('saved',{}),track=read('track',{}),filters={},sort='综合排序',countries,scanning=false,pollTimer,toastTimer
 function toast(t){$('#toast').textContent=t;$('#toast').className='visible';clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').className='',3300)}
 const stamp=s=>s?new Date(s).toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}):'暂无'
 const days=r=>r.deadline?Math.round((Date.parse(r.deadline)-Date.parse(new Date().toISOString().slice(0,10)))/86400000):Infinity
@@ -63,19 +63,19 @@ function header(){
 }
 function scanButton(){
  if(staticSite)return btn('scan','重新读取最新发布的清单','RefreshCw','primary scan','刷新清单')
- return btn('scan','立即扫描',scanning?'RefreshCw':'Radar','primary scan',scanning?'扫描中…':'立即扫描',scanning?'disabled':'')
+ return btn('scan','从本机访问公开数据源并逐条核查',scanning?'RefreshCw':'Radar','primary scan',scanning?'扫描中…':'本机扫描',scanning?'disabled':'')
 }
 function overview(){
  if(staticSite){
   const outdated=Date.now()-Date.parse(data.time)>=86400000
-  $('#freshness').textContent=(outdated?'本次数据已超过 24 小时，部分项目已暂停展示。':'')+(data.hidden?'有 '+data.hidden+' 条项目待复核。':'')
+  $('#freshness').textContent=(outdated?'清单已超过 24 小时，未复核的开放项目已转为待核查。':'')+(data.hidden?'有 '+data.hidden+' 条项目待复核。':'')
  }
  if(page==='saved'){$('#overview').innerHTML=collectionHeading();return}
  const failed=Object.values(data.sources).filter(s=>s.error).length
- const stats=[['BadgeCheck','官网核查通过',all.length],['BriefcaseBusiness','岗位制博士',all.filter(x=>x.kind==='job').length],['Award','全奖博士',all.filter(x=>x.kind==='full').length],['Globe2','国家和地区',new Set(all.filter(x=>x.country!=='Africa').map(loc)).size]]
- $('#overview').innerHTML=page==='home'?`<section class="hero"><div class="world"></div><div class="htext"><div class="title"><h1>全球博士机会雷达</h1>${scanButton()}</div><div class="status ${failed?'warn':''}"><b></b><span id="progress">${scanning?'正在扫描公开来源…':'上次扫描 '+stamp(data.time)}</span><i></i><a href="#sources">${failed?Object.keys(data.sources).length+' 个来源 · '+failed+' 个受限':'已接入 '+Object.keys(data.sources).length+' 个数据源'} ${icon('ChevronRight',14)}</a></div>
+ const stats=[['List','全部机会',all.length],['BadgeCheck','官网已核实',all.filter(r=>r.level==='verified').length],['Info','待核查',all.filter(r=>r.level!=='verified').length],['BriefcaseBusiness','岗位制博士',all.filter(x=>x.kind==='job').length],['Award','全奖博士',all.filter(x=>x.kind==='full').length]]
+ $('#overview').innerHTML=page==='home'?`<section class="hero"><div class="world"></div><div class="htext"><div class="title"><h1>全球博士机会雷达</h1>${scanButton()}</div><div class="status ${failed?'warn':''}"><b></b><span id="progress">${scanning?'正在扫描公开来源…':(staticSite?'清单版 · ':'本机版 · ')+stamp(data.time)}</span><i></i><a href="#sources">${failed?Object.keys(data.sources).length+' 个来源 · '+failed+' 个受限':'已接入 '+Object.keys(data.sources).length+' 个数据源'} ${icon('ChevronRight',14)}</a></div>
  <div class="stats">${stats.map(([ic,t,v])=>`<div><span>${icon(ic,17)}${t}</span><strong>${v.toLocaleString()}</strong></div>`).join('')}</div></div></section>`:
- `<section class="heading"><div><h1>${nav[page][1]}</h1><p>${{track:'记录申请阶段和准备事项，查看各项目的截止时间。',sources:staticSite?'公开版由维护者统一更新。刷新清单可读取最新发布的数据。':'服务运行期间每 12 小时扫描一次。搜索结果先进入核查队列，核查通过后才会列出。'}[page]}</p></div>${page==='sources'?scanButton():''}</section>`
+ `<section class="heading"><div><h1>${nav[page][1]}</h1><p>${{track:'记录申请阶段和准备事项，查看各项目的截止时间。',sources:staticSite?'公开版由维护者统一更新。刷新清单可读取最新发布的数据。':'<span id="progress">从本机读取公开网站。扫描时保持启动窗口运行，完成后自动载入本轮结果。</span>'}[page]}</p></div>${page==='sources'?scanButton():''}</section>`
 }
 function pool(){
  if(page==='home')return all
@@ -88,7 +88,7 @@ function filterBar(){
  <section class="filters"><label class="search">${icon('Search',20)}<input type="search" id="q" value="${esc(filters.q)}" placeholder="多语言搜索方向或院校…" aria-label="搜索机会"><kbd>/</kbd></label>
  <div class="hierarchy"></div>
  ${select('place','国家/地区','Globe2',unique(records.map(loc)))}
- ${select('kind','资助类型','BriefcaseBusiness',[['funded','全奖或岗位制'],...Object.entries(kinds).filter(([k])=>k!=='check'||page!=='home')])}
+ ${select('kind','资助类型','BriefcaseBusiness',[['funded','全奖或岗位制'],...Object.entries(kinds)])}
  ${btn('more','更多筛选','SlidersHorizontal','more '+(filters.source||filters.type||filters.scope||filters.strict?'on':''),'<span>更多筛选</span>')}</section>
  <div class="directions"></div>
  <div class="fine">
@@ -132,38 +132,55 @@ function disciplineBar(records,matches){
  [['',areaCounts.get(area)],...visible].map(([t,count])=>`<button data-a="subject" data-area="${esc(area)}" data-topic="${esc(t)}" aria-pressed="${(topic||'')===t}">${esc(t||'全部')}<small>${count}</small></button>`).join('')+
  (topics.length>5?`<button class="expand" data-a="expandTopics" aria-expanded="${expanded}">${expanded?'收起':'展开全部 '+topics.length+' 个方向'}${icon(expanded?'ChevronUp':'ChevronDown',14)}</button>`:'')
 }
-let section='open'
+let section='all',level='any'
+const levels={any:'全部状态',verified:'官网已核实',unverified:'全部待核查',matched:'官网已匹配',pending:'官网待匹配',conflict:'信息冲突',blocked:'访问受限'}
 const bins={
- open:['CalendarDays','申请期内','按官网公布的申请期列出。仅注明截止日期的项目，截止当天需再次核实。'],
- cycle:['RefreshCw','每年轮招','官网明确按年度招生或分配名额。上轮已截止的项目请等待新简章，全年受理和滚动审核另行标注。'],
- expired:['History','已过期','本轮已截止，仅供查阅。带「每年轮招」标记的项目可在轮招清单中跟进。'],
- all:['List','全部已核查','同一项目只计一次。年度项目也会按本轮状态出现在申请期内或已过期清单。']
+ all:['List','全部机会','包括已核实项目、待核查线索和历史记录。年度轮招与滚动受理可同时属于其他时间分组。'],
+ open:['CalendarDays','申请期内','官网已确认申请期。提交前请再次确认时间和名额。'],
+ cycle:['RefreshCw','每年轮招','仅标注官方明确的年度安排，本轮截止不代表下一轮已经开放。'],
+ rolling:['RefreshCw','全年与滚动','全年接收与滚动审核分别标注。滚动审核也可能有截止日期。'],
+ future:['CalendarDays','尚未开放','以官网开放时间为准。'],
+ review:['Info','时间待核实','包括截止日当天未确认截止时刻、时间冲突和需要复核的线索。'],
+ expired:['History','已过期','原定申请期已过，保留官方入口供后续查阅。']
 }
-const inSection=r=>section==='all'||(section==='cycle'?r.recurring:r.window===section)
-const statusText=r=>r.window==='open'?'申请期内':r.window==='expired'?'已过期':r.window==='cycle'?'按轮次公布':'未通过本轮核查'
+const inPeriod=(r,k)=>k==='all'||(k==='cycle'?r.recurring:k==='rolling'?(r.annual||r.rolling||r.untilFilled):r.window===k)
+const inLevel=(r,k)=>k==='any'||(k==='unverified'?r.level!=='verified':r.level===k)
+const inSection=r=>inPeriod(r,section)&&inLevel(r,level)
+const statusText=r=>r.window==='cycle'?'按轮次公布':r.check?.issue?.startsWith('今日截止')?'今日截止 · 时刻待核实':bins[r.window]?.[1]||'时间待核实'
 function badges(r){
  const timing=r.window==='open'?'live':r.window==='expired'?'closed':'waiting'
- return `<span class="${timing}">${statusText(r)}</span>${r.recurring?'<span class="yearly">每年轮招</span>':''}`
+ return '<span class="'+timing+'">'+statusText(r)+'</span>'+(r.recurring?'<span class="yearly">每年轮招</span>':'')
 }
 function windowBar(rows){
- const count={open:0,cycle:0,expired:0,all:rows.length}
- for(const r of rows){
-  if(r.window==='open'||r.window==='expired')count[r.window]++
-  if(r.recurring)count.cycle++
- }
- $('#windows').innerHTML=page==='home'?`<div class="periods" role="group" aria-label="按申请状态查看">${Object.entries(bins).map(([id,[ic,label]])=>`<button data-a="window" data-section="${id}" aria-pressed="${section===id}">${icon(ic,18)}${label}<b>${count[id]}</b></button>`).join('')}</div>
- <div class="period-note">${icon('Info',14)}<span>${bins[section][2]}</span><a href="#sources">${icon('BadgeCheck',15)}核查报告</a></div>`:''
+ if(page!=='home'){$('#windows').innerHTML='';return}
+ const times=rows.filter(r=>inLevel(r,level)),checks=rows.filter(r=>inPeriod(r,section))
+ const tab=(attr,k,title,active,num)=>'<button type="button" data-a="'+attr+'" data-section="'+k+'" aria-pressed="'+(active===k)+'">'+title+'<b>'+num+'</b></button>'
+ $('#windows').innerHTML='<div class="dual"><div class="periods" role="group" aria-label="申请时间">'+Object.entries(bins).map(([k,b])=>tab('window',k,b[1],section,times.filter(r=>inPeriod(r,k)).length)).join('')+'</div><div class="periods checks" role="group" aria-label="核查状态">'+Object.entries(levels).map(([k,t])=>tab('level',k,t,level,checks.filter(r=>inLevel(r,k)).length)).join('')+'</div></div>'+
+ '<div class="period-note">'+icon('Info',14)+'<span>'+bins[section][2]+'</span><a href="#sources">'+icon('BadgeCheck',15)+'核查报告</a></div>'
 }
 function report(){
- const reasons=Object.entries(data.reasons||{}).sort((a,b)=>b[1]-a[1])
- return `<section class="report"><h2>${icon('BadgeCheck',21)} 官网核查报告</h2>
- <p>本轮处理 ${data.checked} 条线索，尝试核查 ${data.checked-(data.reused||0)} 条，复用 ${data.reused||0} 条已通过的核查记录，合并 ${data.duplicates} 条重复结果。当前清单共 ${all.length} 条，含有官网核查记录的历史项目。</p>
- <details><summary>查看未列出的原因</summary>${reasons.map(([why,n])=>`<div><span>${esc(why)}</span><b>${n}</b></div>`).join('')}</details>
- <p>记录在 12 小时内且线索内容未变时可复用，保留原核查时间。临近截止、内容有变或上次未通过的项目重新核查。系统只收录能确认项目、资助或聘用依据、申请安排和官方渠道的机会。未能定位官网、网页访问受限或日期冲突的线索暂不展示。各来源的入选数按去重后的主来源计算。核查不涉及登录或提交表单。</p></section>`
+ const counts=new Map()
+ for(const r of all)if(r.level!=='verified'){
+  const why=r.check.issue||'待核查'
+  counts.set(why,(counts.get(why)||0)+1)
+ }
+ const rows=[...counts].sort((a,b)=>b[1]-a[1])
+ const s=data.summary||{},d=data.discovery||{}
+ const items=rows.map(([why,n])=>'<button data-a="reason" data-why="'+esc(why)+'"><span>'+esc(why)+'</span><b>'+n+' ›</b></button>').join('')
+ const pairs=(data.pairs||[]).map(r=>'<button data-a="detail" data-id="'+esc(r.target)+'"><span>'+esc(r.source)+' · '+esc(r.title)+'</span><b>查看主记录 ›</b></button>').join('')
+ const total=all.length,verified=all.filter(r=>r.level==='verified').length
+ return `<section class="report discovery"><h2>${icon('BadgeCheck',21)} 官网核查报告</h2>
+ ${staticSite?'<p>清单版只读取已发布的数据。自行扫描需要本机扫描包。</p>':'<label class="auto-check"><input type="checkbox" id="automatic" '+(automatic?'checked':'')+'> 在本机运行期间，每 12 小时自动扫描</label>'}
+ <p>本轮处理 ${data.checked||0} 条 · 重新核查 ${(data.checked||0)-(data.reused||0)} 条 · 复用 ${data.reused||0} 条。合并重复 ${data.duplicates||0} 条。${s.newRows!=null?'排除 '+s.excluded+' 条，本轮保留 '+s.newRows+' 条，另保留历史记录 '+s.history+' 条。':''}</p>
+ <div class="metrics">${[[total,'当前清单'],[verified,'官网已核实'],[total-verified,'待核查'],[d.schools||0,'机构名录']].map(([n,t])=>'<div><strong>'+n+'</strong><span>'+t+'</span></div>').join('')}</div>
+ <p>机构名录覆盖 ${d.countries||'多'} 个国家和地区，分批探查入口。已核实记录最多复用 24 小时，临近截止、信息变化和待核查线索优先复核。待核查线索不计入全奖和岗位制统计。</p>
+ <details open><summary>按原因查看待核查线索</summary><div class="audit-list">${items||'暂无待核查线索'}</div></details>
+ ${pairs?'<details><summary>查看本轮合并的重复记录</summary><div class="audit-list">'+pairs+'</div></details>':''}</section>`
 }
 function results(){
  const items=pool(),f=filters
  const matches=items.filter(r=>{
+  if(f.reason&&r.check?.issue!==f.reason)return false
   if(page==='home'&&hideSaved&&saved[r.id])return false
   if(page==='saved'&&f.folder&&groupFor(r.id).id!==f.folder)return false
   const hay=r.searchText||searchable(r)
@@ -180,14 +197,14 @@ function results(){
  filtered=matches.filter(r=>!f.area||r.byArea.has(f.area)&&(!f.topic||r.byArea.get(f.area).has(f.topic)))
  windowBar(filtered)
  if(page==='home')filtered=filtered.filter(inSection)
- let rank=r=>(r.check?.issue?100:0)+(r.stale?500:0)+(r.kind==='check'?300:0)+(r.rank>=0?r.rank:r.program?40:60+(r.deadline?0:20))
+ let rank=r=>(r.window==='expired'?3000:r.window==='cycle'?1200:0)+(r.check?.issue?100:0)+(r.stale?500:0)+(r.kind==='check'?300:0)+(r.rank>=0?r.rank:r.program?40:60+(r.deadline?0:20))
  if(sort==='截止日期优先')filtered.sort((a,b)=>days(a)-days(b))
  else if(sort==='最新发布')filtered.sort((a,b)=>(b.published||'').localeCompare(a.published||''))
  else if(sort==='最新收录')filtered.sort((a,b)=>b.first.localeCompare(a.first))
  else if(page==='home'&&section==='expired')filtered.sort((a,b)=>(b.deadline||'').localeCompare(a.deadline||''))
  else if(page==='home')filtered.sort((a,b)=>rank(a)-rank(b))
  if(page==='sources')return sourcePage()
- let has=Object.values(filters).some(Boolean)||page==='home'&&section!=='open'
+ let has=Object.values(filters).some(Boolean)||page==='home'&&(section!=='all'||level!=='any')
  $('#bar').innerHTML=page==='saved'?collectionToolbar():`<div class="bar"><h2>${page==='track'?'申请项目':'机会列表'} <small>${filtered.length}</small></h2>${has?btn('reset','清空筛选','RotateCcw','clear','<span>重置</span>'):''}<div class="tools">
  ${page==='home'?`<label class="hide-saved"><input type="checkbox" id="hideSaved" ${hideSaved?'checked':''}><span>隐藏已收藏</span></label>`:''}
  ${page==='track'?select('stage','全部阶段','ListFilter',stageOptions):''}
@@ -211,6 +228,7 @@ function tags(r){
  return `<div class="tags">${badges(r)}<span class="${r.kind}">${icon({full:'GraduationCap',job:'BriefcaseBusiness',check:'CircleHelp'}[r.kind],14)}${kinds[r.kind]}</span><span>${esc(r.topics?.find(x=>x.length<=8)||r.topics?.[0]||r.areas[0])}</span>${r.program?'<span>资助政策</span>':r.length?`<span>${r.length}</span>`:''}${r.archived||r.stale||r.check?.issue?'<span class="check">需复核</span>':r.check?.restriction?'<span class="check">资格限制</span>':''}</div>`
 }
 function cutoff(r){
+ if(r.kind==='check')return r.deadline?'待核实 · '+r.deadline:'截止时间待核实'
  if(r.window==='expired')return r.deadline?r.deadline.replaceAll('-','.')+' 已截止':'官网已停止受理'
  if(r.window==='cycle')return '本轮时间见简章'
  if(r.window==='review')return r.deadline?'原截止日 '+r.deadline:'时间待复核'
@@ -233,7 +251,7 @@ function homeTags(r){
  const c=r.check||{}
  const tags=[badges(r),`<span class="${r.kind}">${icon({full:'GraduationCap',job:'BriefcaseBusiness',check:'CircleHelp'}[r.kind],14)}${kinds[r.kind]}</span>`,
   `<span>${esc(r.degree)}</span>`,r.length&&`<span>${esc(r.length)}</span>`,
-  r.world&&!c.restriction&&'<span class="global">全球招生</span>',
+  r.kind!=='check'&&r.world&&!c.restriction&&'<span class="global">全球招生</span>',
   c.restriction&&`<span class="check">${esc(c.restriction==='European/UK Students Only'?'仅限欧洲或英国学生':c.restriction)}</span>`,
   c.flag&&'<span class="check">费用限制</span>',
   r.rolling&&'<span>滚动审核</span>',r.untilFilled&&'<span>招满即止</span>',
@@ -243,9 +261,10 @@ function homeTags(r){
   const ts=[...r.byArea.get(a)]
   return `<div class="subject-line">${subjectButton(a)}${ts.length?icon('ChevronRight',13)+`<div>${ts.map(t=>subjectButton(a,t)).join('')}</div>`:''}</div>`
  }).join('')
- const state=c.official?'官网已核查':c.state==='信息不全'?'时间信息不全':c.state==='需复核'?'时间需复核':c.state||'时间未核查'
+ const state=r.kind==='check'?(levels[r.level]||'待核查'):c.official?'官网已核实':c.state==='信息不全'?'时间信息不全':c.state==='需复核'?'时间需复核':c.state||'时间未核查'
  return `<div class="facts">${c.unit?`<div class="unit" title="公告提及的院系或机构">${icon('Landmark',14)}${esc(c.unit)}</div>`:''}<div class="tags">${tags.filter(Boolean).join('')}</div>
  ${c.cycle?`<p class="cycle-note">${esc(c.cycle)}</p>`:''}<div class="subject-lines" aria-label="大学科与研究方向">${lines}</div></div>
+ ${r.kind==='check'?'<div class="lead-note"><b>'+esc(state)+'</b> · '+esc(c.issue)+'<div>'+shortLinks(r)+'</div></div>':''}
  <div class="channels"><span>${icon(r.channel==='邮件申请'?'Mail':'Send',13)}${esc(r.channel)}</span>
  <span class="${c.issue?'urgent':c.official?'green':''}" title="${esc(c.issue||state)}">${icon(c.official?'BadgeCheck':c.issue?'CircleAlert':'Info',14)}${esc(state)}</span>
  <span class="origin">${esc(r.source)}</span></div>`
@@ -260,9 +279,9 @@ function selectStage(r){return `<select aria-label="申请阶段" data-stage="${
 function sourcePage(){
  $('#bar').innerHTML=report()+discoveryPanel()+`<div class="web"><h2>${icon('Globe2',21)} 手动拓展检索</h2><p>选择检索词语言和目标地区，可附加研究方向。只在点击时将检索词发送至 Google，结果在新标签页打开。</p>
  <div><select id="queryLang" aria-label="检索词语言">${options((data.discovery?.queries||[]).map(q=>[q.query,q.language]))}</select><select id="world"  aria-label="网页检索国家"><option value="">全球</option>${options(Object.keys(countries).map(k=>[k,names.of(k.toUpperCase())]).sort((a,b)=>a[1].localeCompare(b[1],'zh-CN')))}</select><input id="kw" placeholder="输入方向，例如 Robotics" aria-label="检索方向">${btn('web','检索公开网页','Search','primary','检索网页')}</div></div>
- <div class="bar"><h2>自动扫描来源 <small>${Object.keys(data.sources).length}</small></h2><span id="progress">${scanning?'正在扫描…':'上次扫描 '+stamp(data.time)}</span></div>`
+ <div class="bar"><h2>自动扫描来源 <small>${Object.keys(data.sources).length}</small></h2><span>${scanning?'正在扫描…':(staticSite?'清单版 · ':'本机版 · ')+stamp(data.time)}</span></div>`
  $('#list').className='sources'
- $('#list').innerHTML=Object.entries(data.sources).sort((a,b)=>b[1].count-a[1].count).map(([s,m])=>`<section><div><a href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">${esc(s)} ${icon('ArrowUpRight',15)}</a><p>${m.pages} 页 · ${m.passed||0} 条入选 · ${m.limited?'达到本轮页数上限 · ':''}${m.error?esc(m.error)+'，未核实的线索已隐藏':'已读取'} · ${stamp(m.time)}</p></div>${btn('src','查看此来源的机会','ChevronRight','src',m.count+' 条线索',`data-src="${esc(s)}"`)}</section>`).join('')
+ $('#list').innerHTML=Object.entries(data.sources).sort((a,b)=>b[1].count-a[1].count).map(([s,m])=>`<section><div><a href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">${esc(s)} ${icon('ArrowUpRight',15)}</a><p>${m.pages} 页 · ${m.passed||0} 条已核实 · ${m.waiting||0} 条待核查 · ${m.limited?'达到本轮页数上限 · ':''}${m.error?esc(m.error):'已读取'} · ${stamp(m.time)}</p></div>${btn('src','查看此来源的机会','ChevronRight','src',m.count+' 条线索',`data-src="${esc(s)}"`)}</section>`).join('')
  $('#pages').innerHTML=''
 }
 function modal(title,html){
@@ -271,6 +290,7 @@ function modal(title,html){
  drawer.scrollTop=0
 }
 function evidence(r){
+ if(r.kind==='check')return '资助待遇待核实，请以本轮官方简章为准。'
  if(r.check?.pay)return r.check.pay
  if(r.program)return r.evidence
  
@@ -283,7 +303,20 @@ function reference(url,text){
  return `<a class="ref" href="${esc(href.href)}" target="_blank" rel="noopener noreferrer" title="${esc(href.href)}"><strong>${esc(text)}</strong><small>${esc(href.hostname)}</small>${icon('ArrowUpRight',16)}</a>`
  }catch{return ''}
 }
+function shortLinks(r){
+ const x=r.check||{},links=[[x.institution?.url,'机构官网'],[x.dept,'院系官网'],[x.project,'官方入口'],[x.board,'招聘网站'],[r.url,'原始线索']]
+ const seen=new Set()
+ return links.map(([u,t])=>{
+  if(!u||!u.startsWith('https://')||seen.has(u))return ''
+  seen.add(u);return '<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+t+' ↗</a>'
+ }).join('')
+}
 function auditBlock(r){
+ if(r.kind==='check'){
+  const c=r.check||{}
+  return '<section class="audit"><b>'+esc(levels[r.level]||'待核查')+'</b><p>'+esc(c.issue)+'</p><dl><dt>线索发布日期</dt><dd>'+esc(r.published||'待确认')+'</dd><dt>线索截止日期</dt><dd>'+esc(r.deadline||'待确认')+'</dd><dt>上次核查</dt><dd>'+stamp(c.at)+'</dd></dl><p>请核对招生资格、申请期和资金覆盖范围。尚未确认可以申请。</p></section>'
+ }
+
  const x=r.check||{},good=r.window==='open'&&x.state==='时间已核对'
  let period=r.annual?'全年接收申请。具体入学批次和奖学金轮次请另查。':r.program?'由院系或资助方另行发布每轮时间。':r.deadline?'请按招生公告注明的时区提交。若未注明具体时刻，建议提前提交。':r.rolling||r.untilFilled?'未确认全年开放，建议尽早申请。':'申请时间尚未确认，请联系招生单位。'
  if(r.rolling)period='院校在申请期内陆续审核收到的申请。'+period
@@ -305,6 +338,11 @@ function auditBlock(r){
  <details><summary>核查依据 · ${stamp(x.at)}</summary><p>${esc(r.source)} · ${x.official?'核查时间 '+new Date(x.at).toLocaleString('zh-CN')+'。下方为官网原文节选。':'历史记录，待重新核对。'}</p>${x.proof?'<p>…'+esc(x.proof)+'…</p>':''}<p>首次收录 · ${new Date(r.first).toLocaleString('zh-CN')}</p></details></section>`
 }
 function applyBlock(r){
+ if(r.kind==='check'){
+  const c=r.check||{}
+  return '<h4>人工核查入口</h4><div class="refs">'+reference(c.project,'官方页面 · 内容待核查')+reference(c.dept,'院系或课题组页面')+reference(c.board,'机构招聘网站')+reference(c.institution?.url,'院校或研究机构官网')+reference(r.url,'原始来源')+'</div>'+(!c.institution?.url?'<p>尚未匹配机构官网，请向发布方核对。</p>':'')+(!c.dept?'<p>尚未匹配独立院系页面。</p>':'')
+ }
+
  const x=r.check||{}
  let how=x.mail?'邮件申请。请按公告要求准备材料，向下方指定地址提交。':x.form?'在线申请。已从与标题匹配的院校招聘页提取表单入口，按平台要求登录并提交材料。':x.apply?'从公告指定的申请入口进入，核对项目名称与批次，再按要求完成申请。':'未核实独立申请入口。请查看原文的申请说明，勿将咨询或意向登记当作正式申请。'
  if(r.program||x.method?.startsWith('从 KAUST'))how=x.method||how
@@ -348,18 +386,18 @@ function alerts(){
  modal('截止提醒',`<p>未来 7 天内（含今天）有 ${rows.length} 个项目截止。请以招生公告注明的时区为准。</p>${rows.map(r=>`<button class="alert" data-a="detail" data-id="${r.id}">${dateLabel(r)}<b>${esc(r.title)}</b><span>${esc(r.univ)} ${saved[r.id]?'· 已收藏':''}</span></button>`).join('')||'<div class="empty">暂无即将截止的项目</div>'}`)
 }
 function settings(){
- modal('工作台设置',`<h4>默认视图</h4><select id="view">${options([['grid','卡片视图'],['rows','列表视图']],mode)}</select><h4>数据与隐私</h4><p>收藏、申请阶段和备注仅保存在当前浏览器中。可在对应页面导出 CSV 备份。</p><h4>统计口径</h4><p>收录总数包括已核查的全奖博士、岗位制博士和资助计划。按院校与标题或来源网址合并，过期项目只作为历史记录保留。年度轮招需有官方明文依据，和全年受理、滚动审核分别标注。跨国政策不计入国家和地区总数。</p><p>综合排序优先展示精选项目和资助信息明确的机会。学科和研究方向来自原文标签与关键词匹配。项目类型和年限为自动识别结果。全额资助和受雇可能同时成立，列表按摘要或薪酬证据归入一个主类。网页摘要可能滞后，申请请查原文。</p><h4>扫描范围</h4><p>自动扫描已接入来源的公开列表、分地区检索结果、国际招聘平台及院校招聘与奖学金页面。无法穷尽所有网站和国家，其他地区可使用数据源页的网页检索。</p>${btn('goSources','查看数据源','Database','secondary','查看数据源')}`)
+ modal('工作台设置',`<h4>默认视图</h4><select id="view">${options([['grid','卡片视图'],['rows','列表视图']],mode)}</select><h4>数据与隐私</h4><p>收藏、申请阶段和备注仅保存在当前浏览器中。可在对应页面导出 CSV 备份。</p><h4>统计口径</h4><p>全部机会包括已核实项目、待核查线索和历史记录。按院校与标题或来源网址合并，过期项目只作为历史记录保留。年度轮招需有官方明文依据，和全年受理、滚动审核分别标注。跨国政策不计入国家和地区总数。</p><p>综合排序优先展示精选项目和资助信息明确的机会。学科和研究方向来自原文标签与关键词匹配。项目类型和年限为自动识别结果。全额资助和受雇可能同时成立，列表按摘要或薪酬证据归入一个主类。网页摘要可能滞后，申请请查原文。</p><h4>扫描范围</h4><p>自动扫描已接入来源的公开列表、分地区检索结果、国际招聘平台及院校招聘与奖学金页面。无法穷尽所有网站和国家，其他地区可使用数据源页的网页检索。</p>${btn('goSources','查看数据源','Database','secondary','查看数据源')}`)
 }
 function exportData(){
  if(!filtered.length)return toast('暂无可导出的机会')
- const lines=[['项目','院校','国家或地区','城市','资助类型','学科领域','研究方向','项目类型','发布日期','发布时间（含时区）','截止日期','原文截止时间及时区','申请安排','时间核查','核查说明','核查时间','申请方式','申请说明或原文节选','申请入口或指南','申请邮箱','院系或机构','院系或项目网站','院校或机构官网','机构网站核查状态','院校招聘公告或指南','申请资格限制','数据来源','原文链接','资助依据','申请状态','开放日期','年度招收说明','官网核查链接','官网原文依据','官方资助链接','收藏分区','申请阶段','备注'],...filtered.map(r=>[r.title,r.school,r.place,r.cityName,r.program?'资助计划 · '+kinds[r.kind]:kinds[r.kind],r.areas.join('/'),r.topics?.join('/'),r.degree,r.published,r.check?.postStamp,r.deadline,r.check?.zone,r.timing,r.window==='review'?'待复核':r.check?.state,r.check?.issue,r.check?.at,r.channel,r.window==='open'?(r.check?.how||r.check?.method):'仅供查阅，未确认本轮可提交',r.window==='open'?(r.check?.form||r.check?.apply||r.check?.guide):r.check?.official,r.window==='open'?r.check?.mail:'',r.check?.unit,r.check?.dept,r.check?.institution?.url,r.check?.institution?.checked?'已读取':'待复核',r.check?.official||r.check?.guide||(r.check?.form?r.check?.apply:''),r.check?.restriction,r.source,r.url,evidence(r),statusText(r),r.check?.opens,r.check?.cycle,r.check?.official,r.check?.proof,r.check?.fundingUrl,saved[r.id]?groupFor(r.id).name:'',stageLabel(track[r.id]?.stage),track[r.id]?.note])]
+ const lines=[['项目','院校','国家或地区','城市','资助类型','学科领域','研究方向','项目类型','发布日期','发布时间（含时区）','截止日期','原文截止时间及时区','申请安排','时间核查','核查说明','核查时间','申请方式','申请说明或原文节选','申请入口或指南','申请邮箱','院系或机构','院系或项目网站','院校或机构官网','机构网站核查状态','院校招聘公告或指南','申请资格限制','数据来源','原文链接','资助依据','申请状态','开放日期','年度招收说明','官网核查链接','官网原文依据','官方资助链接','收藏分区','申请阶段','备注'],...filtered.map(r=>[r.title,r.school,r.place,r.cityName,r.program?'资助计划 · '+kinds[r.kind]:kinds[r.kind],r.areas.join('/'),r.topics?.join('/'),r.degree,r.published,r.check?.postStamp,r.deadline,r.check?.zone,r.timing,r.window==='review'?'待复核':r.check?.state,r.check?.issue,r.check?.at,r.channel,r.window==='open'?(r.check?.how||r.check?.method):'仅供查阅，未确认本轮可提交',r.window==='open'?(r.check?.form||r.check?.apply||r.check?.guide):r.check?.official,r.window==='open'?r.check?.mail:'',r.check?.unit,r.check?.dept,r.check?.institution?.url,r.check?.institution?.checked?'已读取':'待复核',r.check?.official||r.check?.guide||(r.check?.form?r.check?.apply:''),r.check?.restriction,r.source,r.url,evidence(r),statusText(r),r.check?.opens,r.check?.cycle,r.check?.official||r.check?.project,r.check?.proof,r.check?.fundingUrl,saved[r.id]?groupFor(r.id).name:'',stageLabel(track[r.id]?.stage),track[r.id]?.note])]
  const csv=lines.map(a=>a.map(v=>'"'+String(v??'').replace(/^[\s]*[=+@-]/,"'$&").replaceAll('"','""')+'"').join(',')).join('\r\n')
  const link=document.createElement('a');link.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));link.download='PhD-Radar-'+new Date().toISOString().slice(0,10)+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000)
 }
 function render(){header();overview();filterBar();results()}
 function route(){
  const k=location.hash.slice(1);page=Object.hasOwn(nav,k)?k:'home'
- drawer.close();section='open';expandedArea='';n=1;filters=page==='home'?{kind:'funded'}:{};sort='综合排序';render();window.scrollTo(0,0)
+ drawer.close();section='all';level='any';expandedArea='';n=1;filters={};sort='综合排序';render();window.scrollTo(0,0)
 }
 function refilter(){n=1;filterBar();results()}
 function getRecord(id){return filtered.find(r=>r.id===id)||all.find(r=>r.id===id)||saved[id]?.r||track[id]?.r}
@@ -371,6 +409,8 @@ document.addEventListener('click',e=>{
  const a=el.dataset.a,id=el.closest('[data-id]')?.dataset.id,r=getRecord(id)
  switch(a){
  case 'close':return drawer.close()
+ case 'level':level=el.dataset.section;n=1;return results()
+ case 'reason':history.pushState(null,'','#home');route();filters={reason:el.dataset.why};return refilter()
  case 'window':
   section=el.dataset.section;n=1;results()
   $('#windows button[aria-pressed=true]')?.focus({preventScroll:true})
@@ -401,7 +441,7 @@ document.addEventListener('click',e=>{
   return window.open('https://www.google.com/search?q='+encodeURIComponent(q),'_blank','noopener,noreferrer')
  }
  case 'src':history.pushState(null,'','#home');route();section='all';filters={source:el.dataset.src};return refilter()
- case 'reset':section='open';expandedArea='';filters={};if(page==='home'){hideSaved=false;save('hideSaved',false)}drawer.close();return refilter()
+ case 'reset':section='all';level='any';expandedArea='';filters={};if(page==='home'){hideSaved=false;save('hideSaved',false)}drawer.close();return refilter()
  case 'apply':Object.assign(filters,{source:$('#source').value,type:$('#type').value,scope:$('#scope').checked,strict:$('#strict').checked});drawer.close();return refilter()
  case 'scan':return poll(true)
  case 'bookmark':return toggleFavorite(r)
@@ -432,6 +472,11 @@ document.addEventListener('input',e=>{
 })
 document.addEventListener('change',e=>{
  const t=e.target,key=t.dataset.filter
+ if(t.id==='automatic'){
+  automatic=t.checked
+  api('/api/automatic?enabled='+automatic,{method:'POST',headers:{'X-Radar':'scan'}}).then(()=>toast(automatic?'已启用本机定时扫描':'已关闭定时扫描')).catch(()=>{automatic=!automatic;t.checked=automatic;toast('保存设置失败')})
+  return
+ }
  if(t.id==='hideSaved'){hideSaved=t.checked;save('hideSaved',hideSaved);n=1;return results()}
  if(t.dataset.group)return moveFavorite(t.dataset.group,t.value)
  if(key){if(key==='sort')sort=t.value||'综合排序';else filters[key]=t.value;if(key==='area'){delete filters.topic;expandedArea=''}refilter();if(key==='area'||key==='topic')$('#'+key)?.focus({preventScroll:true})}
@@ -443,7 +488,7 @@ async function load(snapshot){
  if(staticSite){
   if(!snapshot)latestPublic=await api('./public.json')
   data=snapshot||visibleSnapshot(latestPublic)
- }else data=await api('/api/data')
+ }else data=visibleSnapshot(await api('/api/data'))
  all=data.results.map(prepare)
  for(const [name,items] of [['saved',saved],['track',track]]){
   let moved=false
@@ -463,16 +508,21 @@ async function poll(start=false){
  clearTimeout(pollTimer)
  try{
  const status=await api(start?'/api/scan':'/api/status',start?{method:'POST',headers:{'X-Radar':'scan'}}:{})
+ automatic=!!status.automatic
+ if($('#automatic'))$('#automatic').checked=automatic
  if(start&&!status.busy&&status.cooldown)toast('请在 '+status.cooldown+' 秒后再扫描')
  if(status.busy){
   if(!scanning){scanning=true;overview()}
-  if($('#progress'))$('#progress').textContent=status.phase||'正在扫描数据源 '+status.done+' / '+status.total
+  if($('#progress'))$('#progress').textContent=(status.phase||'正在扫描数据源 '+status.done+' / '+status.total)+' · '+Math.floor(status.elapsed/60)+'分'+(status.elapsed%60)+'秒'
  }else if(!scanning&&status.stamp===data.time&&status.version!==data.version){
   const current=$('#drawer .detail')?.dataset.id
-  await load();header();results()
+  await load();render()
   if(current&&drawer.open){if(all.some(r=>r.id===current))detail(current);else drawer.close()}
  }else if(scanning||status.stamp!==data.time){
-  await load();n=1;scanning=false;render();toast(status.error||(Object.values(data.sources).some(m=>m.error)?'部分来源异常，请查看数据源':'扫描完成，共收录 '+all.length+' 条机会'))
+  const current=$('#drawer .detail')?.dataset.id
+  await load();n=1;scanning=false;render()
+  if(current&&drawer.open){if(all.some(r=>r.id===current))detail(current);else drawer.close()}
+  toast(status.error||(Object.values(data.sources).some(m=>m.error)?'部分来源异常，请查看数据源':'扫描完成，共收录 '+all.length+' 条机会'))
  }
  }catch{if(start||scanning)toast('暂时无法连接扫描服务');scanning=false;overview()}
  pollTimer=setTimeout(()=>poll(),scanning?1600:45000)
