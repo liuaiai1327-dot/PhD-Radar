@@ -483,7 +483,17 @@ document.addEventListener('change',e=>{
  if(t.dataset.stage){track[t.dataset.stage].stage=t.value;save('track',track);if(page==='track')refilter();else if(page==='home')results()}
  if(t.id==='view'){mode=t.value;save('view',mode);results()}
 })
-async function api(path,opts){const res=await fetch(path,{cache:'no-store',...opts});if(!res.ok)throw Error();return res.json()}
+// GitHub's source archive has no embedded data or Windows runtime.
+const sourceArchive=location.protocol==='file:'&&!document.getElementById('package-data')
+async function api(path,opts){
+ if(sourceArchive){
+  if(path!=='./public.json'&&path!=='./static/country.json')throw Error('Expected a public data file')
+  path='https://raw.githubusercontent.com/liuaiai1327-dot/PhD-Radar/main/'+path.slice(2)
+ }
+ const res=await fetch(path,{cache:'no-store',...opts})
+ if(!res.ok)throw Error()
+ return res.json()
+}
 async function load(snapshot){
  if(staticSite){
   if(!snapshot)latestPublic=await api('./public.json')
@@ -533,4 +543,16 @@ async function init(){
  for(const [code,name] of Object.entries(countries))codes[name]=code
  await load();route();addEventListener('hashchange',route);if(staticSite)setInterval(()=>refreshPublic(),60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});poll()
 }
-init().catch(()=>{$('#list').textContent='无法读取数据，请刷新重试。'})
+function sourceHelp(failed=false){
+ const releases='https://github.com/liuaiai1327-dot/PhD-Radar/releases/latest/download/'
+ $('#list').innerHTML='<section id="local-guide" class="report" style="grid-column:1/-1;margin-top:24px;line-height:1.9">'+
+  '<h2>你打开的是源码包</h2><p>'+(failed?'暂时无法从 GitHub 获取清单。请使用下方自带清单的下载版。':'源码包不含 Windows 运行环境。可以联网读取清单，或下载带离线数据的正式版。')+'</p>'+
+  '<button type="button" id="read-source" class="primary scan">联网读取清单</button>'+
+  '<p><a href="'+releases+'PhD-Radar-Scanner.zip">下载本机扫描版</a>　完整解压后双击 Start-Windows.cmd 可扫描官网。</p>'+
+  '<p><a href="'+releases+'PhD-Radar.html">下载单文件清单版</a>　保存后双击即可离线浏览。</p></section>'
+ $('#read-source').onclick=()=>{$('#read-source').disabled=true;$('#read-source').textContent='正在读取…';init().catch(()=>sourceHelp(true))}
+}
+if(sourceArchive)sourceHelp()
+else init().catch(()=>{
+ $('#list').textContent=staticSite?'无法打开清单。请重新下载完整文件，或在普通浏览器窗口重试。':'无法连接本机工作台。请保持启动窗口运行，重新启动后刷新此页。'
+})

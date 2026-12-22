@@ -41,11 +41,11 @@ function updateNote(message,failed=false){
   const help=document.createElement('div')
   if(publicRepo){
    const link=document.createElement('a')
-   link.href='https://github.com/'+publicRepo+'/releases/latest/download/PhD-Radar.zip'
+   link.href='https://github.com/'+publicRepo+'/releases/latest/download/PhD-Radar.html'
    link.target='_blank'
    link.rel='noopener noreferrer'
-   link.textContent='下载最新压缩包'
-   help.append(link,'，解压到另一个文件夹，再选择其中的 PhD-Radar.html。')
+   link.textContent='下载最新清单'
+   help.append(link,'，保存到另一个文件夹，再选择下载的 PhD-Radar.html。')
   }
   const pick=document.createElement('input')
   pick.type='file'
