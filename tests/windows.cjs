@@ -7,15 +7,17 @@ const assert=require('node:assert/strict')
   const errors=[]
   p.on('pageerror',e=>errors.push(e.message))
   p.setDefaultTimeout(9000)
-  await p.goto('http://localhost:3000/',{waitUntil:'networkidle'})
-  const section=async s=>{await p.click('[data-section="'+s+'"]');assert.equal(await p.locator('.periods [aria-pressed=true]').getAttribute('data-section'),s)}
+  await p.goto((process.env.RADAR_URL||'http://localhost:3000')+'/',{waitUntil:'networkidle'})
+  const section=async s=>{await p.click('[data-section="'+s+'"]');assert.equal(await p.locator('.periods [data-a=window][aria-pressed=true]').getAttribute('data-section'),s)}
   const stats=await p.evaluate(()=>({
    total:all.length,open:filtered.length,cycle:all.filter(r=>r.recurring).length,expired:all.filter(r=>r.window==='expired').length,
-   bad:all.filter(r=>!r.check?.official||!r.check?.pay||!r.check?.proof||!r.check?.confirmed||!r.check?.at||!r.check?.fundingUrl||r.check?.issue).map(r=>r.title),sourceCount:Object.keys(data.sources).length,
+   bad:all.filter(r=>r.kind==="check"?r.check.confirmed!==false||!r.check.issue:!r.check?.official||!r.check?.pay||!r.check?.proof||!r.check?.confirmed||!r.check?.at||!r.check?.fundingUrl||r.check?.issue).map(r=>r.title),sourceCount:Object.keys(data.sources).length,
    unique:new Set(all.map(r=>r.id)).size
   }))
   console.log(stats)
   assert(!stats.bad.length&&stats.unique===stats.total&&stats.total>0)
+  assert.equal(stats.open,stats.total)
+  await section("open")
   assert(await p.evaluate(()=>filtered.every(r=>r.window==='open'&&(!r.deadline||r.deadline>=new Date().toISOString().slice(0,10)))))
   await section('expired')
   assert.equal(await p.evaluate(()=>filtered.length),stats.expired)
@@ -46,9 +48,9 @@ const assert=require('node:assert/strict')
   await p.click('.period-note a')
   await p.waitForSelector('.report')
   assert.equal(await p.locator('.sources section').count(),stats.sourceCount)
-  await p.click('.report summary')
+  assert(await p.locator('[data-a=reason]').count())
   assert((await p.locator('.report details div').count())>0)
-  await p.goto('http://localhost:3000/#saved')
+  await p.goto((process.env.RADAR_URL||'http://localhost:3000')+'/#saved')
   await p.waitForSelector('.lane article .closed')
   assert.deepEqual(errors,[])
   console.log('Verified listing and window tests passed')

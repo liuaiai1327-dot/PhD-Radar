@@ -19,7 +19,7 @@ const assert=require('node:assert/strict')
   await p.click('nav a[href="#saved"]')
   assert(await p.locator('article[data-id="'+id+'"]').count())
   await p.click('nav a[href="#sources"]')
-  assert.equal(await p.locator('#queryLang option').count(),18)
+  assert.equal(await p.locator('#queryLang option').count(),34)
   await p.setViewportSize({width:380,height:850})
   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   const aging=await p.evaluate(()=>{
@@ -30,7 +30,7 @@ const assert=require('node:assert/strict')
     states.push(check('2031-02-02T08:00:00Z'))
     return states
   })
-  assert.deepEqual(aging,['open','hidden','expired','hidden'])
+  assert.deepEqual(aging,['open','review','expired','review'])
   assert.deepEqual(errors,[])
   console.log('GitHub Pages subpath, privacy, saved data, multilingual sources, timing and mobile passed.')
  }finally{await browser.close()}
