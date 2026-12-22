@@ -1,4 +1,4 @@
-"""Only rows with official, dated evidence are served to the discovery UI."""
+"""Keep verified evidence and provisional leads separate in every snapshot."""
 import copy, json, re, threading, time, random
 from datetime import datetime, timezone, timedelta, date
 from zoneinfo import ZoneInfo
@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor,as_completed
 from campus import FEEDS, SITES, read_page, official_url,domain,belongs,authorized,phd,key,host,expand
 from campus import refresh
 from discovery import discover
+from leads import candidate,hold,unique_pending
 from schedules import CALLS,check_call
 from sources import ROOT,txt,val,now,clean
 from records import assemble
@@ -35,29 +36,37 @@ def classify(r,instant):
   if cut<=today:return 'review'
  if r.get('archived') or x.get('issue') or r.get('stale'):return 'review'
  if not x.get('at') or instant-datetime.fromisoformat(x['at'])>=timedelta(hours=24):return 'review'
- if start and start>today or r.get('published','')>today:return 'review'
+ if start and start>today or (r.get('published') or '')>today:return 'review'
  if cut and x['confirmed'] or r.get('annual'):return 'open'
  if x.get('cycle'):return 'cycle'
  return 'review'
 
 def materialize(store,instant=None):
  instant=instant or datetime.now(timezone.utc)
- out=[];reasons=Counter(store.get('reasons',{}))
+ out=[];pending=list(store.get('pending',[]));reasons=Counter(store.get('reasons',{}))
  sources=store.get('sources',{})
  for v in sources.values():v['passed']=0
  for r in store.get('rows',[]):
   state=classify(r,instant)
   if state=='review':
-   reasons['尚未开放、截止当天时刻不明或需重新核查']+=1
+   if r.get('url') and r['check'].get('confirmed'):pending.append(hold(r,instant))
    continue
   r['window']=state
   r['recurring']=bool(r['check'].get('cycle'))
   if r['source'] in sources:sources[r['source']]['passed']+=1
   out.append(r)
- return dict(time=store.get('time'),discovery=store.get('discovery',{}),reused=store.get('reused',0),sources=sources,results=out,reasons=reasons,checked=store.get('checked',0),duplicates=store.get('duplicates',0),serverTime=instant.isoformat(),
-             version=key('|'.join(r['id']+r['window'] for r in out))[:16])
+ return dict(pending=pending,summary=store.get('summary',{}),pairs=store.get('pairs',[]),time=store.get('time'),discovery=store.get('discovery',{}),reused=store.get('reused',0),sources=sources,results=out,reasons=reasons,checked=store.get('checked',0),duplicates=store.get('duplicates',0),serverTime=instant.isoformat(),
+             version=key('|'.join(r['id']+r['window'] for r in out+pending))[:16])
 def snapshot():
- if not STORE.exists():return {}
+ f=ROOT/'public.json'
+ if not STORE.exists() or f.exists() and f.stat().st_mtime>STORE.stat().st_mtime:
+  if not f.exists():return {}
+  seed=json.loads(f.read_text(encoding='utf-8'))
+  if STORE.exists():
+   local=json.loads(STORE.read_text())
+   if local.get('time','')>=seed.get('time',''):return local
+  seed['rows']=seed.pop('results')
+  return seed
  return json.loads(STORE.read_text())
 def published():return materialize(snapshot())
 
@@ -111,6 +120,7 @@ def page_record(r,u):
   raise ValueError('官网标题与线索不一致')
  text=txt(d)
  if host(official)=='jobs.ethz.ch':text=text.split('About ETH Zürich')[0]
+ r['_matched']=True
  if r.get('stale'):raise ValueError('原始来源未更新')
  timeinfo=window_detail(text,r)
  salary=re.search(r'\bLöneform (?:månadslön|fast (?:månads)?lön|lön enligt|enligt|individuell|doktorand)[^<>]{0,115}?(?= Antal | Sysselsättningsgrad | Ort )',text,re.I)
@@ -147,6 +157,7 @@ def page_record(r,u):
   x.update(degree=prior['degree'],degreeProof=prior['degreeProof'])
  if source=='根特大学博士招聘':h=r['title']
  if primary and not r.get('desc'):r['desc']=excerpt(r'arbetsuppgifter|projektbeskrivning|forskningsprojekt|you will|research project|project description|your research|job description|the project|project background',text,0,420)
+ r.pop('_matched',None)
  return {**r,'title':h,'check':x,'kind':kind,'annual':x['annual'],'rolling':x['rolling'],'published':post,'deadline':end,'evidence':x['pay'],'world':bool(re.search(r'all nationalities|regardless of nationality|open to international (?:applicants|students)|applicants from all over the world',text,re.I))}
 
 def resolve(r):
@@ -158,7 +169,7 @@ def resolve(r):
   heading=val(d,'//h1')
   school=org.get('name','') if isinstance(org,dict) else ''
   if school and heading:r['title']=heading
-  r['school']=school or next((s for s in SITES if len(s)>6 and s.casefold() in heading.casefold()),'')
+  r['school']=school or r['school'] or next((s for s in SITES if len(s)>6 and s.casefold() in heading.casefold()),'')
  else:
   try:d=html.fromstring(read_detail(r)[0],parser=html.HTMLParser(encoding='utf-8'))
   except Exception:d=None
@@ -192,8 +203,8 @@ def reusable(entry,signature,instant):
   if not authorized(record['check']['official'],record['school']):return False
   if record['check'].get('form') and not authorized(record['check']['form'],record['school']):return False
  age=instant-datetime.fromisoformat(record['check']['at'])
- if not timedelta()<=age<timedelta(hours=12):return False
- if record.get('deadline') and abs((date.fromisoformat(record['deadline'])-instant.date()).days)<=1:return False
+ if not timedelta()<=age<timedelta(hours=24):return False
+ if record.get('deadline') and abs((date.fromisoformat(record['deadline'])-instant.date()).days)<=3:return False
  return classify(copy.deepcopy(record),instant)!='review'
 
 def official_key(r):
@@ -219,6 +230,14 @@ def build(candidates,extras,meta,progress=None):
  previous=snapshot()
  prior={r['id']:r for r in previous.get('rows',[])}
  merged=candidates['results']+extras
+ # Retry unresolved university postings even if the rotating feed is absent this round.
+ present={r['id'] for r in merged}
+ for lead in previous.get('pending',[]):
+  if lead.get('program') or lead['id'] in present or not lead.get('auto'):continue
+  if not authorized(lead['url'],lead['school']):continue
+  if datetime.now(timezone.utc)-datetime.fromisoformat(lead['first'])>timedelta(days=30):continue
+  merged.append(dict(lead,check={},level='',window='review'))
+  sources.setdefault(lead['source'],previous['sources'].get(lead['source'],dict(url=lead['url'],count=1,pages=0)))
  tasks=[];counts=Counter();accepted=[];queue=[]
  for c in CALLS:
   existing=next((r for r in merged if r['school']==c[0] and (r.get('program') or c[0].endswith('(ISTA)') and r['id']=='1e46207a9b61eedd')),None)
@@ -247,12 +266,13 @@ def build(candidates,extras,meta,progress=None):
     u=resolve(r)
     if not u:raise ValueError('未取得官方入口')
     record=page_record(r,u)
+   record.pop('level',None)
    return record,src,'',ident,signature,False
   except Exception as e:
    if isinstance(e,ValueError) and str(e) and re.match(r'[\u4e00-\u9fff]',str(e)):why=str(e)
    elif hasattr(e,'response'):why='官网访问失败 · HTTP '+str(e.response.status_code)
    else:why='官网暂不可读或页面格式变化'
-   return None,src,why,None,None,False
+   return None,src,why,locals().get('u',''),None,False
   finally:refresh.force=False
  with ThreadPoolExecutor(12) as pool:
   futures={pool.submit(one,t):t for t in tasks}
@@ -265,32 +285,43 @@ def build(candidates,extras,meta,progress=None):
    else:
     counts[why]+=1
     c,r=futures[f]
-    queue.append(dict(id=r['id'] if r else key(c[4])[:16],source=src,reason=why))
+    lead=candidate(c,r,why,ident,(r or {}).get('_matched',False))
+    if lead and r and r.get('auto'):lead['auto']=True
+    queue.append(lead)
     if c:sources[src]['error']=why
    if progress:progress(i,len(tasks))
  # Deduplicate original platform leads and university vacancies while retaining previous saved IDs.
  accepted.sort(key=lambda r:(r['id'] not in prior,r['source'] in FEEDS,-len(r['check'].get('fields',[])),r['id']))
- seen=set();rows=[];duplicate=0
+ seen=set();rows=[];duplicate=0;pairs=[]
  for r in accepted:
   ident=(normalize(r['school']),normalize(r['title']))
   url=r['check']['official'].split('?utm_')[0]
   canonical=official_key(r)
   if canonical in seen or r['id'] in seen or url in seen or ident in seen:
+   primary=next((v for v in rows if v['id']==r['id'] or official_key(v)==canonical or (normalize(v['school']),normalize(v['title']))==ident),None)
+   if primary:pairs.append(dict(title=r['title'],source=r['source'],target=primary['id']))
    duplicate+=1;continue
   seen.update((r['id'],ident,url,canonical))
   if r['id'] in prior:r['first']=prior[r['id']]['first']
   rows.append(copy.deepcopy(r))
  consolidate(rows,accepted)
+ excluded=queue.count(None)
+ pending,merged_pairs=unique_pending(queue,rows,normalize,official_key)
+ duplicate+=len(merged_pairs);pairs.extend(merged_pairs)
+ fresh=len(rows)
+ pending_ids={r['id'] for r in pending}
  # Preserve prior official evidence, without treating disappearance as proof of closure.
  for rid,r in prior.items():
-  if rid in seen or official_key(r) in seen or not r['deadline']:continue
+  if rid in pending_ids or rid in seen or official_key(r) in seen or not r.get('deadline'):continue
   rows.append({**r,'archived':True})
- store=dict(time=now(),memo=memo,reused=skipped,discovery=report,sources=sources,rows=rows,checked=len(tasks),reasons=counts,duplicates=duplicate)
- save(store,queue)
+ if not fresh and prior:raise RuntimeError('本次未取得可核实项目，沿用上次结果')
+ summary=dict(newRows=fresh+len(pending),excluded=excluded,history=len(rows)-fresh)
+ store=dict(time=now(),summary=summary,pairs=pairs,pending=pending,memo=memo,reused=skipped,discovery=report,sources=sources,rows=rows,checked=len(tasks),reasons=counts,duplicates=duplicate)
+ save(store,pending)
  return materialize(store)
-def save(store,queue):
- for file,obj in [(ROOT/'data/queue.json',queue),(STORE,store)]:
-  tmp=file.with_suffix('.tmp');tmp.write_text(json.dumps(obj,ensure_ascii=False));tmp.replace(file)
+def save(store,pending):
+ for file,obj in [(ROOT/'data/queue.json',pending),(STORE,store)]:
+  tmp=file.with_suffix('.tmp');tmp.write_text(json.dumps(obj,ensure_ascii=False),encoding='utf-8');tmp.replace(file)
 if __name__=='__main__':
  extras,meta=expand()
  def progress(n,total):

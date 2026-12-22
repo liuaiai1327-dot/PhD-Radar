@@ -1,5 +1,5 @@
 """Render a public university page only when its static response is an app shell."""
-import re,shutil,threading,time
+import os,sys,re,shutil,threading,time
 from urllib.parse import urlsplit
 from lxml import html
 import httpx
@@ -17,7 +17,11 @@ def render(doc,url):
  origin=urlsplit(url)
  if origin.scheme!='https' or origin.port not in (443,None) or origin.username is not None:raise ValueError('未确认动态页面来源')
  with slots,sync_playwright() as pw:
-  b=pw.chromium.launch(executable_path=shutil.which('chromium'),headless=True)
+  choices=[shutil.which('chromium'),shutil.which('google-chrome'),'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome']
+  if sys.platform=='win32':
+   choices.extend(os.path.join(os.environ[v],path) for v in ('PROGRAMFILES(X86)','PROGRAMFILES','LOCALAPPDATA') if v in os.environ for path in ('Microsoft/Edge/Application/msedge.exe','Google/Chrome/Application/chrome.exe'))
+  browser=next((c for c in choices if c and os.path.isfile(c)),None)
+  b=pw.chromium.launch(executable_path=browser,headless=True)
   try:
    ctx=b.new_context(offline=True,service_workers='block',accept_downloads=False)
    ctx.route_web_socket('**/*',lambda socket:socket.close())

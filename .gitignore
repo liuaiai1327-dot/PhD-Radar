@@ -16,3 +16,4 @@ data/*.json
 !data/guides.json
 !data/discovered.json
 /PhD-Radar.html
+_runtime/

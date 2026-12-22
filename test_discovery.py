@@ -18,7 +18,7 @@ class Discovery(unittest.TestCase):
   self.assertEqual(r['aliases'],['previous'])
   self.assertEqual(r['check']['fields'],['Quantum Computing'])
  def test_language(self):
-  self.assertGreaterEqual(len(TERMS),18)
+  self.assertGreaterEqual(len(TERMS),34)
   for t in ('博士研究生招生','Promovendus in AI','Doktorandin Chemie','Tre doktorander i matematik','博士後期課程 奨学金','PhD Position','contrat doctoral','doctorado','박사과정 장학금','دكتوراه','dottorato','väitöskirjatutkija','stipendiat'):
    self.assertTrue(phd(t),t)
   for t in ('postdoctoral research','post-doctoral student','doktorand(lic) i ekonomi','博士后','PhD Coordinator','ej sökbar Doktorand'):self.assertFalse(phd(t))
@@ -54,7 +54,8 @@ class Discovery(unittest.TestCase):
   sig=fingerprint(None,self.r)
   entry=dict(record=self.r,signature=sig)
   self.assertTrue(reusable(entry,sig,self.t+timedelta(hours=3)))
-  self.assertFalse(reusable(entry,sig,self.t+timedelta(hours=12)))
+  self.assertTrue(reusable(entry,sig,self.t+timedelta(hours=13)))
+  self.assertFalse(reusable(entry,sig,self.t+timedelta(hours=24)))
   for k,v in [('deadline','2027-01-01'),('title','Other'),('url','https://other.se/'),('stale',True),('check',dict(self.r['check'],apply='https://uni.varbi.com/new/'))]:
    self.assertFalse(reusable(entry,fingerprint(None,{**self.r,k:v}),self.t))
   self.assertEqual(fingerprint(None,{**self.r,'first':'yesterday'}),sig)

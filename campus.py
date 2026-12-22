@@ -26,6 +26,9 @@ FEEDS={
  'Nature Careers':('https://www.nature.com/naturecareers/jobs/phd-position/','','','',r'/naturecareers/job/\d+/'),
  'PhDportal':('https://www.phdportal.com/search/phd/fully-funded','','','',r'/studies/\d+/')
 }
+from coverage_sources import extend,HOMES
+from sources import SOURCES
+extend(FEEDS,SOURCES)
 def host(url):return urlsplit(url).hostname or ''
 EXTRA_HOSTS=set()
 DELEGATED={}
@@ -35,6 +38,9 @@ def roots():
 def institutions():
  return json.loads((ROOT/'data/institutions.json').read_text())
 SITES=institutions()
+for hostname,aliases in HOMES.items():
+ for name in aliases:
+  SITES.setdefault(name,dict(url='https://'+hostname+'/',checked=True,date='2026-12-22'))
 def domain(school):return host(SITES.get(school,{}).get('url','')).removeprefix('www.')
 def belongs(h,root):return bool(root and '.' in root and (h==root or h.endswith('.'+root)))
 def authorized(url,school):
@@ -84,7 +90,7 @@ def read_page(url,school='',dynamic=False):
    return doc,url,now()
   raise ValueError('官网跳转次数过多')
 def phd(t):
- return bool(re.search(r'\b(?:ph\.?d\.?|doctoral|doktorand(?:en|er|in|tjänst|plats|position|anställning)?|doktorgradsstipendiat|stipendiat|promovendus|promovendi|doctorat|doctorant[e]?|doctorado|doutorado|dottorato|väitöskirjatutkija|promotionsstelle|doktoratsstelle)\b|博士(?:生|研究生|課程|後期課程)|박사과정|докторант|аспирант|دكتوراه|\b(?:doktorant|doktora|predoctoral|ph\.d\.-stipendiat)\b',t,re.I)
+ return bool(re.search(r'\b(?:ph\.?d\.?|doctoral|doktorand(?:en|er|in|tjänst|plats|position|anställning)?|doktorgradsstipendiat|stipendiat|promovendus|promovendi|doctorat|doctorant[e]?|doctorado|doutorado|dottorato|väitöskirjatutkija|promotionsstelle|doktoratsstelle)\b|doktorand(?:ské|ské štúdium)|doktori ösztöndíj|διδάκτορ|beasiswa doktor|ปริญญาเอก|tiến sĩ|पीएचडी|דוקטורט|دکتری|аспірант|doktorsnemi|doktorant|博士(?:生|研究生|課程|後期課程)|박사과정|докторант|аспирант|دكتوراه|\b(?:doktorant|doktora|predoctoral|ph\.d\.-stipendiat)\b',t,re.I)
   and not re.search(r'post[ _-]?doc|postdok|post.doctor|博士后|博士後研究|phd coordinator|post[ -]?graduate assistant|self.funded|post[ -]?phd|licentiat(?:tjänst|plats)|doktorand\s*\(lic\)|doktorandombud|ej sökbar|universitetslektor',t,re.I))
 def gather(name):
  url,school,country,city,pattern=FEEDS[name]
@@ -97,15 +103,22 @@ def gather(name):
    nxt=''
    for a in d.xpath('//a[@href]'):
     link=urldefrag(urljoin(final,a.get('href').strip()))[0]
-    if host(link)!=host(final):continue
+    if host(link)!=host(final) or urlsplit(link).scheme!='https' or urlsplit(link).username is not None:continue
     title=val(a,'.//b[contains(@class,"vacancy__title")]') or txt(a)
     if re.match(r'^(next|volgende)( page)?$',title,re.I) or a.get('rel')=='next':nxt=link
     if not re.match(pattern,urlsplit(link).path) or link in out or len(title)>350:continue
-    if not phd(title) and name not in ('PhDportal','Nature Careers'):continue
+    institution=school
+    if name=='PhDportal':
+     cards=a.xpath('ancestor::article[contains(@class,"ProgrammeCard")]')
+     if not cards or not re.search(r'fully[ -]funded|studentship|stipend|salary',txt(cards[0]),re.I):continue
+     title=val(cards[0],'.//*[@class="Title"]')
+     institution=val(cards[0],'.//*[@class="OrganisationName"]')
+    elif not phd(title):continue
     if name=='Nature Careers':link=link.split('?')[0]
+    if name.endswith(' · 招聘入口') and (len(title)<13 or not re.search(r'position|vacan|student|scholar|fellow|funded|research|doktorand|doctorant|stipend|招聘|招生|\d{3,}',title+' '+link,re.I)):continue
     if not title or title.startswith(('Job details','Apply now')):continue
     if name=='根特大学博士招聘':title+=' · '+txt(a.getparent().getparent())[:130]
-    out[link]=dict(title=title,school=school,country=country,city=city,url=link,source=name,desc='',deadline='',evidence='',id=key(link)[:16],first=at)
+    out[link]=dict(title=title,school=institution,country=country,city=city,url=link,source=name,desc='',deadline='',evidence='',id=key(link)[:16],first=at)
    if school:break
    url=nxt
   except Exception as exc:
@@ -120,7 +133,7 @@ def expand():
  return out,meta
 def official_url(r):
  if r.get('auto') and authorized(r['url'],r['school']):return r['url']
- if r.get('program') or r['source'] in ('ETH Zürich','FAPESP') or r['source'] in FEEDS and r['school']:return r['url']
+ if r.get('program') or r['source'] in ('ETH Zürich','FAPESP') or r['source'] in FEEDS and FEEDS[r['source']][1] and authorized(r['url'],r['school']):return r['url']
  x=r.get('check',{})
  for u in (x.get('apply'),x.get('guide')):
   if not u or not authorized(u,r['school']):continue

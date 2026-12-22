@@ -5,6 +5,15 @@ from app import work, state
 
 def public_data():
     data=published()
+    for row in data.get('pending',[]):
+        if row.get('kind')!='check' or row['check'].get('confirmed') or not row['url'].startswith('https://'):
+            raise ValueError('Unsafe candidate')
+        row.pop('logo',None)
+        for field in ('pay','method','proof','flag','degreeProof'):
+            if row['check'].get(field):
+                row['check'][field]=re.sub(r'[^\s@]+@[^\s@]+','[详见官网]',row['check'][field])
+        for field in ('desc','evidence'):
+            row[field]=re.sub(r'[^\s@]+@[^\s@]+','[详见官网]',row.get(field,''))
     for row in data['results']:
         row.pop('logo',None)
         row.pop('age',None)

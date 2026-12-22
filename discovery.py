@@ -27,12 +27,17 @@ TERMS={
  '土耳其语':'doktora bursu üniversite başvuru',
  '阿拉伯语':'منحة دكتوراه ممولة بالكامل جامعة',
  '俄语':'аспирантура стипендия университет конкурс'}
+from coverage_sources import LANGUAGES
+TERMS.update(LANGUAGES)
+import os,random
+DIRECTORY=json.loads((ROOT/'registry.json').read_text(encoding='utf-8'))
+random.Random(239).shuffle(DIRECTORY)
 FILE=ROOT/'data/discovered.json'
 CACHE=ROOT/'cache/discovery'
 CACHE.mkdir(exist_ok=True,parents=True)
 ROR='https://api.ror.org/v2/organizations?'
 SE='https://jobsearch.api.jobtechdev.se/search?q=doktorand&limit=100'
-JOBS=re.compile(r'vacanc|working at|work (?:with|at|for) us|careers|\bjobs\b|staff recruitment|studentships|open positions|vacature|karriere|stellenangebot|offene stellen|offres d.emploi|recrutement|lediga jobb|ledige stillinger|招[聘生]|採用情報|ofertas de empleo|lavora con noi|求人|채용|trabalhe conosco|avoimet työpaikat',re.I)
+JOBS=re.compile(r'phd (?:vacanc|position|scholarship)|doctoral (?:opening|position|vacanc|funding)|graduate funding|studentship|PhD opportunities|vacanc|working at|work (?:with|at|for) us|careers|\bjobs\b|staff recruitment|studentships|open positions|vacature|karriere|stellenangebot|offene stellen|offres d.emploi|recrutement|lediga jobb|ledige stillinger|招[聘生]|採用情報|ofertas de empleo|lavora con noi|求人|채용|trabalhe conosco|avoimet työpaikat',re.I)
 BLOCK=re.compile(r'login|logout|register|subscribe|/apply/|/submit|\.pdf\b|\.docx?\b|\.zip\b',re.I)
 locks={};last={}
 def get(url,hours=6):
@@ -185,20 +190,23 @@ def discover(candidates):
  db=json.loads(FILE.read_text()) if FILE.exists() else {}
  turn=db.get('round',0);feeds=db.get('feeds',{});schools=db.get('schools',{})
  before=set(feeds);issues=[];rows={};meta={}
+ for s in DIRECTORY:
+  if s['school'] not in SITES or domain(s['school'])==host(s['home']).removeprefix('www.'):
+   schools.setdefault(s['ror'],s)
  for s in schools.values():install(s)
  with ThreadPoolExecutor(8) as pool:
   jobs=pool.submit(jobtech)
   queries=[pool.submit(lookup,item) for item in TERMS.items()]
   # Follow new institutions from the current aggregators as well as national registries.
   unknown=sorted({r['school'] for r in candidates if r.get('school') and r['school'] not in SITES and not r.get('program')})
-  lookups=[(n,'','') for n in rotate(unknown,turn,10)]
+  lookups=[(n,'','') for n in rotate(unknown,turn,30)]
   groups,info=jobs.result()
   lookups.extend((g['name'],g['home'],'SE') for g in groups.values())
   for s in pool.map(resolve_name,lookups):
    if s:schools[s['ror']]=s;install(s)
   countries='NL DE GB AU FI CA NO IT FR JP CH US ES AT BE DK NZ PT BR KR PL IE ZA SG HK MX CN IN TR CZ SE AR IL CL ID MY GR HU TW AE SA TH CO EG NG KE PK VN PH'.split()
   fresh=[]
-  for code in rotate(countries,turn,3):
+  for code in rotate(countries,turn,5):
    try:
     items=json.loads(get(ROR+'filter=country.country_code:'+code+',types:education',168))['items']
     for s in rotate([r for i in items if (r:=identity(i,country=code))],turn//16,3):
@@ -229,11 +237,14 @@ def discover(candidates):
       rows[u]=lead(s,u,t,now())
      fresh.append(s)
     except ValueError:continue
-  for s in fresh+rotate(list(schools.values()),turn,10):
+  batch_size=max(1,min(300,int(os.getenv('RADAR_CAMPUS_BATCH','65'))))
+  for s in fresh+rotate(list(schools.values()),turn,batch_size):
    if s['ror'] not in todo and not any(host(s['home'])==host(v[0]) for v in FEEDS.values()):todo[s['ror']]=dict(s)
   for k,(site,batch,m) in zip(todo,pool.map(scan_site,[(s,groups.get(k,{}).get('jobs',{})) for k,s in todo.items()])):
    if site.get('portal') and not m['pages']:DELEGATED.pop(k,None)
    if not batch and k not in before:
+    if not site.get('portal'):
+     meta[site['school']+' · 入口探查']=dict(m,probe=True)
     feeds.pop(k,None)
     if site.get('portal'):DELEGATED.pop(k,None)
     continue
@@ -248,4 +259,4 @@ def discover(candidates):
  tmp=FILE.with_suffix('.tmp')
  tmp.write_text(json.dumps(dict(round=turn+1,schools=schools,feeds=feeds),ensure_ascii=False))
  tmp.replace(FILE)
- return list(rows.values()),meta,dict(queries=qstats,employment=info,schools=len(schools),visited=len(todo),feeds=len(feeds),added=len(set(feeds)-before),leads=len(rows),issues=issues)
+ return list(rows.values()),meta,dict(queries=qstats,employment=info,schools=len(schools),countries=len({s.get('code') for s in schools.values()}),batch=batch_size,visited=len(todo),feeds=len(feeds),added=len(set(feeds)-before),leads=len(rows),issues=issues)
