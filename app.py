@@ -75,7 +75,10 @@ def schedule(enabled:bool):
     return {'automatic':automatic}
 app.mount('/static',StaticFiles(directory=ROOT/'static'),name='static')
 @app.get('/')
-def index():return HTMLResponse((ROOT/'index.html').read_text().replace(' data-public>', '>'))
+def index():
+    template=ROOT/'ui.template'
+    if not template.exists():template=ROOT/'index.html'
+    return HTMLResponse(template.read_text(encoding='utf-8').replace(' data-public>', '>'))
 @app.get('/api/data')
 def data():
     data=published()

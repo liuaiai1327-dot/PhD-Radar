@@ -1,18 +1,9 @@
 """Make a self-contained desktop browser download from the public snapshot."""
-import base64,json,re,zipfile,hashlib,os,html
+import base64,json,re,os,html
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parent
 STATIC=ROOT/'static'
-NOTICE="""PhD Radar  全球博士机会雷达
-
-1. 将压缩包完整解压到固定文件夹，双击 PhD-Radar.html。推荐使用电脑上的 Chrome、Edge 或 Firefox。
-2. 打开时使用包内清单或上次刷新后保存的清单。无需安装程序、注册或启动服务器。若要自行扫描，请下载 PhD-Radar-Scanner.zip。
-3. “刷新清单”读取 GitHub 上已发布的数据，主线路失败会自动重试备用地址。如两者都不可用，可下载最新 ZIP 并解压到另一文件夹，回到提示区选择“导入清单”，选取刚解压的 PhD-Radar.html。只使用本项目官方发布的文件。
-4. 超过 24 小时未复核的开放项目会转入待核查区。链接和空缺可能随时变化，申请前请核对官网。
-5. 收藏和进度保存在当前浏览器。请使用同一浏览器，避免移动、改名或使用隐私模式，并定期导出 CSV。
-6. 本地打开和筛选不联网。刷新清单、手动网页检索及访问外部公告需要网络。不会把收藏和备注发送给维护者。
-"""
 def pack_json(d):
     return json.dumps(d,ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')
 
@@ -60,20 +51,15 @@ def portable(data,repo):
         content+='<script>'+code.replace('</script','<\\/script')+'</script>\n'
     return page.replace('</body>',content+'</body>')
 
-def build_download():
+def standalone_reader():
     d=json.loads((ROOT/'public.json').read_text(encoding='utf-8'))
     if not d.get('results') or any(not r['check'].get('confirmed') for r in d['results']):raise ValueError('Unverified list')
     text=portable(d,os.getenv('PUBLIC_REPOSITORY_ID','1504208626'))
     notices='\n'.join((STATIC/path).read_text(encoding='utf-8') for path in ('lucide-LICENSE','flags/LICENSE'))
     standalone=text.replace('</body>','<template id="licenses">'+html.escape(notices)+'</template></body>')
-    (ROOT/'PhD-Radar.html').write_bytes(standalone.encode('utf-8'))
-    out=ROOT/'PhD-Radar.zip'
-    with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED,compresslevel=7) as z:
-        z.writestr('PhD-Radar.html',text)
-        z.writestr('使用说明.txt','\ufeff'+NOTICE+'\n数据核查时间（UTC） '+d['time']+'\n')
-        z.writestr('licenses/Lucide.txt',(STATIC/'lucide-LICENSE').read_bytes())
-        z.writestr('licenses/flag-icons.txt',(STATIC/'flags/LICENSE').read_bytes())
-    print('Packaged',len(d['results']),'listings at',d['time'])
-    print(hashlib.sha256(out.read_bytes()).hexdigest(),out.name)
+    return standalone
+
+def build_download():
+    (ROOT/'PhD-Radar.html').write_bytes(standalone_reader().encode('utf-8'))
 
 if __name__=='__main__':build_download()

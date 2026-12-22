@@ -1,5 +1,5 @@
 """Build a read-only publication. Only the allowlisted static files leave the build."""
-import argparse,json,re,shutil
+import argparse,json,re
 from publish import published, snapshot, ROOT
 from app import work, state
 
@@ -30,7 +30,6 @@ def public_data():
     return data
 
 def build(scan=False,update=False):
-    output=ROOT/'_site'
     if scan:
         previous=snapshot().get('time')
         work()
@@ -44,11 +43,6 @@ def build(scan=False,update=False):
         path.with_suffix('.tmp').replace(path)
     data=json.loads((ROOT/'public.json').read_text(encoding='utf-8'))
     print('Publication',data['time'],len(data['results']),'verified records')
-    if output.exists():shutil.rmtree(output)
-    output.mkdir()
-    for file in ['index.html','.nojekyll','public.json']:shutil.copyfile(ROOT/file,output/file)
-    shutil.copytree(ROOT/'static',output/'static',ignore=shutil.ignore_patterns('logos','*.tmp','*.map','.DS_Store'))
-
 if __name__=='__main__':
     args=argparse.ArgumentParser()
     mode=args.add_mutually_exclusive_group()
