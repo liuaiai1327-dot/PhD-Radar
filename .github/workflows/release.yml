@@ -60,13 +60,14 @@ jobs:
           python build_portable.py
           python build_scanner.py
           unzip -tq PhD-Radar-Scanner.zip
-          unzip -t PhD-Radar.zip
+          unzip -p PhD-Radar-Scanner.zip index.html > preview.html
+          grep -q 'id="package-data"' preview.html
+          grep -q 'id="local-guide"' preview.html
       - uses: actions/upload-artifact@v4
         with:
           name: portable
           path: |
             PhD-Radar-Scanner.zip
-            PhD-Radar.zip
             PhD-Radar.html
             public.json
           retention-days: 1
@@ -85,9 +86,26 @@ jobs:
         shell: pwsh
         run: |
           Expand-Archive PhD-Radar-Scanner.zip -DestinationPath scanner
-          Set-Location scanner
+          Set-Location scanner/app
           .\runtime\python.exe -X utf8 start_scanner.py --self-test
           if ($LASTEXITCODE) { throw 'Runtime test failed' }
+          @'
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as pw:
+              browser = pw.chromium.launch(channel="msedge", headless=True)
+              page = browser.new_page(offline=True)
+              errors = []
+              page.on("pageerror", lambda error: errors.append(str(error)))
+              for path in [Path("../index.html"), Path("../../PhD-Radar.html")]:
+                  page.goto(path.resolve().as_uri())
+                  page.locator("article").first.wait_for(timeout=20000)
+                  assert not errors, errors
+                  assert page.locator("#local-guide").count() == int(path.name == "index.html")
+                  print("Edge offline file OK", path.name, page.locator("article").count())
+              browser.close()
+          '@ | .\runtime\python.exe -X utf8 -
+          if ($LASTEXITCODE) { throw 'Edge offline file test failed' }
           $process = Start-Process -FilePath '.\runtime\python.exe' -ArgumentList '-X utf8 start_scanner.py --no-browser' -PassThru
           try {
             $ok = $false
@@ -129,7 +147,7 @@ jobs:
           title='PhD Radar · 本机扫描版与清单版'
           notes='下载 PhD-Radar-Scanner.zip 并完整解压，在 Windows x64 上运行 Start-Windows.cmd。macOS / Linux 请参阅使用说明。只需查看已发布数据可下载 PhD-Radar.html。'
           if gh release view portable >/dev/null 2>&1; then
-            gh release upload portable PhD-Radar-Scanner.zip PhD-Radar.zip PhD-Radar.html --clobber
+            gh release upload portable PhD-Radar-Scanner.zip PhD-Radar.html --clobber
           else
-            gh release create portable PhD-Radar-Scanner.zip PhD-Radar.zip PhD-Radar.html --target main --title "$title" --notes "$notes" --latest
+            gh release create portable PhD-Radar-Scanner.zip PhD-Radar.html --target main --title "$title" --notes "$notes" --latest
           fi
