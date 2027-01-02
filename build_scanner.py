@@ -1,6 +1,6 @@
 """Create a source-based scanner plus an embedded x64 Windows distribution."""
 from pathlib import Path
-import hashlib,os,zipfile,sys,subprocess
+import hashlib,os,zipfile,sys,subprocess,stat
 import httpx
 from build_portable import standalone_reader
 
@@ -46,6 +46,25 @@ def preview():
     if 'id="local-guide"' not in result or 'id="package-data"' not in result:raise ValueError('Incomplete offline preview')
     return result
 
+LAUNCHER='Start-Mac-Linux.command'
+LAUNCHER_MODE=stat.S_IFREG | 0o744
+
+def write_launcher(z):
+    # Explicit Unix metadata even on a Windows checkout or a non-executable source.
+    path=ROOT/LAUNCHER
+    info=zipfile.ZipInfo.from_file(path,LAUNCHER)
+    info.create_system=3
+    info.external_attr=LAUNCHER_MODE << 16
+    z.writestr(info,path.read_bytes().replace(b'\r\n',b'\n'),compress_type=zipfile.ZIP_DEFLATED)
+
+def verify_launcher(archive):
+    with zipfile.ZipFile(archive) as z:
+        info=z.getinfo(LAUNCHER)
+        if info.create_system!=3 or info.external_attr>>16!=LAUNCHER_MODE:
+            raise ValueError('Mac launcher must be an executable Unix file (0744)')
+        if not z.read(info).startswith(b'#!/bin/sh\n'):
+            raise ValueError('Mac launcher needs a valid shell header with LF endings')
+
 def build():
     archive,lib=windows()
     with zipfile.ZipFile(ROOT/'PhD-Radar-Scanner.zip','w',zipfile.ZIP_DEFLATED,compresslevel=5) as z:
@@ -53,7 +72,7 @@ def build():
         z.writestr('index.html',preview())
         for name in FILES:
             if name.endswith('.cmd'):z.writestr(name,(ROOT/name).read_text().replace('\n','\r\n'))
-            elif name.endswith('.command'):z.write(ROOT/name,name)
+            elif name==LAUNCHER:write_launcher(z)
             elif name=='index.html':z.write(ROOT/name,'app/ui.template')
             else:z.write(ROOT/name,'app/'+name)
         for p in sorted((ROOT/'static').rglob('*')):
@@ -66,4 +85,6 @@ def build():
         for p in sorted(lib.rglob('*')):
             if p.is_file() and not p.is_symlink() and '__pycache__' not in p.parts and 'bin'!=p.relative_to(lib).parts[0]:
                 z.write(p,'app/runtime/lib/'+p.relative_to(lib).as_posix())
+    verify_launcher(ROOT/'PhD-Radar-Scanner.zip')
+
 if __name__=='__main__':build()
